@@ -1,0 +1,39 @@
+<%- include('../partials/head', { title: 'Journal', description: 'Notes from the waiting room: ' + settings.author_name + ' writes about life with kidney failure, faith and family.' }) %>
+<%- include('../partials/nav') %>
+
+  <main id="main">
+    <header class="page-header">
+      <div class="container">
+        <span class="eyebrow">From Tanya’s journal</span>
+        <h1>Notes from the waiting room</h1>
+        <p class="lede measure-wide mb-0">Honest, sometimes funny, always real: life with kidney failure, faith, family and her dogs.</p>
+      </div>
+    </header>
+
+    <section class="section-tight">
+      <div class="container">
+        <% if (posts.length) { %>
+        <div class="row g-4">
+          <% for (const post of posts) { %>
+          <div class="col-md-6 col-lg-4"><%- include('../partials/post-card', { post }) %></div>
+          <% } %>
+        </div>
+        <% if (pages > 1) { %>
+        <nav class="d-flex justify-content-center gap-2 mt-5" aria-label="Journal pages">
+          <% if (page > 1) { %><a class="btn btn-outline-grace" href="/journal<%= page - 1 > 1 ? '?page=' + (page - 1) : '' %>">Newer posts</a><% } %>
+          <span class="align-self-center text-soft px-2">Page <%= page %> of <%= pages %></span>
+          <% if (page < pages) { %><a class="btn btn-outline-grace" href="/journal?page=<%= page + 1 %>">Older posts</a><% } %>
+        </nav>
+        <% } %>
+        <% } else { %>
+        <div class="empty-state mx-auto measure-wide">
+          <h2 class="h4">Her first posts are on their way</h2>
+          <p class="text-soft">In the meantime, her full story is in <cite><%= settings.book_title %></cite>.</p>
+          <a class="btn btn-grace" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Get the book</a>
+        </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+
+<%- include('../partials/footer') %>

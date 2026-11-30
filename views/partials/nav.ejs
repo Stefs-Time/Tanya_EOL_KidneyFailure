@@ -1,0 +1,29 @@
+<%
+  const navItems = [
+    { href: '/#about', label: 'Her story' },
+    { href: '/#book', label: 'The book' },
+    { href: '/kidney-failure', label: 'Kidney failure' },
+    { href: '/journal', label: 'Journal' },
+  ];
+  const isCurrent = (href) => !href.includes('#') && (currentPath === href || currentPath.startsWith(href + '/'));
+%>
+  <nav class="navbar navbar-expand-lg fixed-top site-nav" aria-label="Main">
+    <div class="container">
+      <a class="navbar-brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30"><%= settings.author_name %></a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Open menu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav ms-auto align-items-lg-center">
+          <% for (const item of navItems) { %>
+          <li class="nav-item"><a class="nav-link" href="<%= item.href %>"<% if (isCurrent(item.href)) { %> aria-current="page"<% } %>><%= item.label %></a></li>
+          <% } %>
+          <% if (settings.campaign_enabled) { %>
+          <li class="nav-item ms-lg-2 mt-2 mt-lg-0"><a class="btn btn-grace btn-sm px-3" href="/#support">Support <%= settings.author_name.split(' ')[0] %></a></li>
+          <% } else { %>
+          <li class="nav-item ms-lg-2 mt-2 mt-lg-0"><a class="btn btn-grace btn-sm px-3" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Buy the book</a></li>
+          <% } %>
+        </ul>
+      </div>
+    </div>
+  </nav>

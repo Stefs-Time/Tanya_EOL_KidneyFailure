@@ -28,6 +28,47 @@
     }
   }
 
+  // ---- Cookie-free statistics: Buy/Donate clicks and journal reads ----
+  const send = (payload) => {
+    try {
+      const body = JSON.stringify({ path: location.pathname, ...payload });
+      if (!(navigator.sendBeacon && navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' })))) {
+        fetch('/api/events', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+      }
+    } catch {
+      /* statistics must never break the page */
+    }
+  };
+  const TRACK_TYPES = { buy: 'buy_click', donate: 'donate_click', outbound: 'outbound_click' };
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest && e.target.closest('a[data-track]');
+    if (link && TRACK_TYPES[link.dataset.track]) send({ type: TRACK_TYPES[link.dataset.track], target: link.href });
+  });
+
+  // A post counts as "read" once the reader reaches the end after 15+ seconds.
+  const article = document.querySelector('article[data-post-id]');
+  const sentinel = document.querySelector('.read-sentinel');
+  if (article && sentinel && 'IntersectionObserver' in window) {
+    const started = Date.now();
+    let reachedEnd = false;
+    let sent = false;
+    const maybeSend = () => {
+      if (sent || !reachedEnd || Date.now() - started < 15000) return;
+      sent = true;
+      send({ type: 'read', postId: Number(article.dataset.postId) });
+    };
+    new IntersectionObserver((entries) => {
+      if (entries.some((en) => en.isIntersecting)) {
+        reachedEnd = true;
+        maybeSend();
+      }
+    }).observe(sentinel);
+    const timer = setInterval(() => {
+      maybeSend();
+      if (sent) clearInterval(timer);
+    }, 3000);
+  }
+
   // Gentle reveal-on-scroll; everything is visible if the API is unavailable.
   const items = document.querySelectorAll('.reveal');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

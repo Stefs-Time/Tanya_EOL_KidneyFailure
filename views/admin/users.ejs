@@ -1,0 +1,52 @@
+<%- include('partials/top', { pageTitle: 'Users' }) %>
+      <h1 class="admin-title">Users</h1>
+      <p class="text-soft">People who can log in to this back office. Everyone has full access.</p>
+
+      <% if (tempPassword) { %>
+      <div class="alert alert-success" role="status">
+        <p class="mb-2"><strong>Temporary password for <%= tempPassword.email %>:</strong></p>
+        <p class="mb-2"><code class="temp-password"><%= tempPassword.password %></code></p>
+        <p class="small mb-0">Give this to them privately (not in a public message). It is shown only once. They’ll be asked to choose their own password when they first log in.</p>
+      </div>
+      <% } %>
+
+      <div class="admin-card mb-4 p-0">
+        <ul class="post-rows">
+          <% for (const u of users) { %>
+          <li>
+            <div class="flex-grow-1">
+              <strong><%= u.name || u.email %></strong><% if (u.id === admin.id) { %> <span class="badge text-bg-light border">You</span><% } %>
+              <div class="small text-soft"><%= u.email %> · <%= u.last_login_at ? 'last logged in ' + h.formatDateTime(u.last_login_at) : 'hasn’t logged in yet' %><%= u.must_change_password ? ' · waiting to set their password' : '' %></div>
+            </div>
+            <% if (u.id !== admin.id) { %>
+            <div class="d-flex gap-2 flex-shrink-0">
+              <form method="post" action="/admin/users/<%= u.id %>/reset" data-confirm="Reset the password for <%= u.email %>? They’ll be logged out and given a temporary password.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-grace">Reset password</button>
+              </form>
+              <form method="post" action="/admin/users/<%= u.id %>/delete" data-confirm="Remove <%= u.email %>’s access to the back office?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-danger">Remove</button>
+              </form>
+            </div>
+            <% } %>
+          </li>
+          <% } %>
+        </ul>
+      </div>
+
+      <section class="admin-card" aria-labelledby="add-user">
+        <h2 class="admin-card-title" id="add-user">Add someone</h2>
+        <form method="post" action="/admin/users" class="row g-3 align-items-end" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="col-md-5">
+            <label class="form-label" for="u-email">Email</label>
+            <input class="form-control<%= errors.email ? ' is-invalid' : '' %>" id="u-email" name="email" type="email" value="<%= form.email || '' %>" required>
+            <% if (errors.email) { %><div class="invalid-feedback d-block"><%= errors.email %></div><% } %>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="u-name">Name (optional)</label>
+            <input class="form-control" id="u-name" name="name" value="<%= form.name || '' %>" maxlength="100">
+          </div>
+          <div class="col-md-3"><button class="btn btn-grace w-100">Add</button></div>
+        </form>
+      </section>
+<%- include('partials/bottom') %>

@@ -1,39 +1,70 @@
 'use strict';
 
-const path = require('node:path');
+const { loadConfig } = require('./src/config');
+const { createPool } = require('./src/db/pool');
+const { migrate } = require('./src/db/migrate');
 const { createApp } = require('./src/app');
+const { validatePassword } = require('./src/repos/users');
 
-const PORT = Number.parseInt(process.env.PORT ?? '3000', 10);
-const HOST = process.env.HOST ?? '0.0.0.0';
-
-if (!Number.isInteger(PORT) || PORT <= 0 || PORT > 65535) {
-  console.error(`Invalid PORT value: "${process.env.PORT}"`);
-  process.exit(1);
+async function bootstrapFirstAdmin(app, config) {
+  const { users } = app.ctx.repos;
+  if ((await users.count()) > 0) return;
+  if (!config.bootstrapAdmin) {
+    console.warn(
+      'No back-office account exists yet. Set ADMIN_EMAIL and ADMIN_PASSWORD in Railway and redeploy, ' +
+        'or run: npm run admin:create',
+    );
+    return;
+  }
+  const { email, password } = config.bootstrapAdmin;
+  const problem = validatePassword(password, email);
+  if (problem) {
+    console.error(`ADMIN_PASSWORD rejected: ${problem} No account was created.`);
+    return;
+  }
+  await users.create({ email, name: '', password, mustChange: true });
+  console.log('Created the first back-office account. Log in at /admin and choose a new password.');
 }
 
-const app = createApp({ publicDir: path.join(__dirname, 'public') });
+async function main() {
+  const config = loadConfig();
+  const pool = createPool(config.databaseUrl);
 
-const server = app.listen(PORT, HOST, () => {
-  console.log(`Site listening on http://${HOST}:${PORT} (${process.env.NODE_ENV ?? 'development'})`);
-});
+  await migrate(pool);
+  const app = createApp({ config, pool });
+  await bootstrapFirstAdmin(app, config);
 
-server.on('error', (err) => {
-  console.error('Server failed to start:', err);
-  process.exit(1);
-});
+  const purge = () => app.ctx.analytics.purgeOld().catch((err) => console.error('Statistics clean-up failed:', err.message));
+  purge();
+  const purgeTimer = setInterval(purge, 24 * 60 * 60 * 1000);
+  purgeTimer.unref();
 
-// Railway sends SIGTERM on redeploy; finish in-flight requests, then exit.
-function shutdown(signal) {
-  console.log(`${signal} received, shutting down`);
-  server.close((err) => {
-    if (err) {
-      console.error('Error during shutdown:', err);
-      process.exit(1);
-    }
-    process.exit(0);
+  const server = app.listen(config.port, config.host, () => {
+    console.log(`Site listening on http://${config.host}:${config.port} (${config.nodeEnv})`);
   });
-  setTimeout(() => process.exit(1), 10_000).unref();
+  server.on('error', (err) => {
+    console.error('Server failed to start:', err);
+    process.exit(1);
+  });
+
+  // Railway sends SIGTERM on redeploy: finish in-flight requests, close the pool, exit.
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received, shutting down`);
+    clearInterval(purgeTimer);
+    setTimeout(() => process.exit(1), 10_000).unref();
+    server.close(async (err) => {
+      await pool.end().catch(() => {});
+      process.exit(err ? 1 : 0);
+    });
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
+main().catch((err) => {
+  console.error('Startup failed:', err.message);
+  process.exit(1);
+});

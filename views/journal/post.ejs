@@ -1,0 +1,53 @@
+<%- include('../partials/head', { title: post.title, description: post.excerpt || settings.site_description, ogType: 'article', ogImage: post.coverUrl || undefined }) %>
+<% if (preview) { %><div class="preview-banner" role="status">Preview<%= post.status === 'draft' ? ' of a draft. Visitors can’t see this yet' : '' %>. <a href="/admin/posts/<%= post.id %>/edit">Back to editing</a></div><% } %>
+<%- include('../partials/nav') %>
+
+  <main id="main">
+    <article class="post" <% if (!preview) { %>data-post-id="<%= post.id %>"<% } %>>
+      <header class="page-header post-header">
+        <div class="container">
+          <div class="post-column">
+            <p class="eyebrow mb-2"><a href="/journal" class="text-reset text-decoration-none">Journal</a></p>
+            <h1><%= post.title %></h1>
+            <p class="post-meta mb-0">
+              <time datetime="<%= h.isoDate(post.published_at) %>"><%= h.formatDate(post.published_at) %></time>
+              · <%= post.minutes %> min read
+              <% if (post.book_reference) { %>· From <cite><%= settings.book_title %></cite><% } %>
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div class="container section-tight pt-4">
+        <div class="post-column">
+          <% if (post.coverUrl) { %>
+          <figure class="post-cover"><img src="<%= post.coverUrl %>" alt="<%= post.cover_alt %>"></figure>
+          <% } %>
+          <div class="prose post-body">
+            <%- bodyHtml %>
+          </div>
+          <span class="read-sentinel" aria-hidden="true"></span>
+
+          <% if (post.book_reference) { %>
+          <aside class="book-callout" aria-label="From the book">
+            <img src="/images/book-cover.jpg" alt="" width="110" height="170" loading="lazy">
+            <div>
+              <p class="eyebrow mb-1">From the book · <%= post.book_reference %></p>
+              <p class="book-callout-text"><%= settings.journal_book_callout %></p>
+              <a class="btn btn-grace" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Read the full story · <%= settings.book_price %></a>
+            </div>
+          </aside>
+          <% } %>
+
+          <% if (adjacent.older || adjacent.newer) { %>
+          <nav class="post-nav" aria-label="More posts">
+            <% if (adjacent.older) { %><a href="/journal/<%= adjacent.older.slug %>" class="post-nav-link"><span>Previous</span><%= adjacent.older.title %></a><% } else { %><span></span><% } %>
+            <% if (adjacent.newer) { %><a href="/journal/<%= adjacent.newer.slug %>" class="post-nav-link text-end"><span>Next</span><%= adjacent.newer.title %></a><% } %>
+          </nav>
+          <% } %>
+        </div>
+      </div>
+    </article>
+  </main>
+
+<%- include('../partials/footer') %>

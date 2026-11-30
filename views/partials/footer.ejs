@@ -1,0 +1,39 @@
+  <footer class="site-footer">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <h2><%= settings.author_name %></h2>
+          <p class="script mb-2">Still here, still laughing.</p>
+          <p class="mb-0">Author of <cite><%= settings.book_title %></cite>. <%= settings.location %>.</p>
+        </div>
+        <div class="col-6 col-lg-3 offset-lg-1">
+          <h3>Explore</h3>
+          <ul>
+            <li><a href="/#about">Her story</a></li>
+            <li><a href="/#book">The book</a></li>
+            <li><a href="/kidney-failure">Kidney failure</a></li>
+            <li><a href="/journal">Journal</a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-lg-3">
+          <h3>Connect</h3>
+          <ul>
+            <li><a href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Buy the book</a></li>
+            <% if (settings.campaign_enabled && settings.campaign_url) { %><li><a href="<%= settings.campaign_url %>" rel="noopener" target="_blank" data-track="donate"><%= settings.campaign_name %> campaign</a></li><% } %>
+            <% if (settings.facebook_url) { %><li><a href="<%= settings.facebook_url %>" rel="noopener" target="_blank" data-track="outbound">Facebook</a></li><% } %>
+            <% if (settings.instagram_url) { %><li><a href="<%= settings.instagram_url %>" rel="noopener" target="_blank" data-track="outbound">Instagram</a></li><% } %>
+            <% if (settings.contact_email) { %><li><a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a></li><% } %>
+          </ul>
+        </div>
+      </div>
+      <div class="legal d-flex flex-column flex-md-row justify-content-between gap-2">
+        <span>© <%= new Date().getFullYear() %> <%= settings.author_name %>. All rights reserved. · <a href="/privacy">Privacy</a></span>
+        <span>Health information on this site is general and is not medical advice.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js" defer></script>
+  <script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<%- include('partials/head', { title: 'Privacy' }) %>
+<%- include('partials/nav') %>
+
+  <main id="main">
+    <header class="page-header">
+      <div class="container">
+        <span class="eyebrow">Privacy</span>
+        <h1>Your privacy</h1>
+      </div>
+    </header>
+    <section class="section-tight">
+      <div class="container">
+        <div class="prose">
+          <h2>The short version</h2>
+          <p>This website does not use cookies to follow you, does not show adverts, and does not sell or share any information about you.</p>
+
+          <h2>Visitor statistics</h2>
+          <p>To understand which pages are useful, the site counts page visits, which journal posts are read to the end, and how often the “Buy” and “Donate” buttons are clicked. It records the page, the website you came from (for example Facebook), and whether you use a phone, tablet or computer.</p>
+          <p>No cookies are used for this, and your IP address is never stored. To count unique visitors, the site makes a one-way code from your connection details and a random value that changes every day and is then deleted. That code can’t be turned back into your details or linked to your visits on other days. Statistics are deleted after <%= settings.analytics_retention_days %> days.</p>
+
+          <h2>Buying the book and donating</h2>
+          <p>Book purchases are handled by Payhip and donations by BackaBuddy. When you click through, their own privacy policies apply. This website never sees your payment details.</p>
+
+          <h2>Fonts</h2>
+          <p>The website’s fonts are loaded from Google Fonts, which means your browser connects to Google to download them.</p>
+
+          <% if (settings.contact_email) { %>
+          <h2>Questions</h2>
+          <p>Email <a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a>.</p>
+          <% } %>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<%- include('partials/footer') %>

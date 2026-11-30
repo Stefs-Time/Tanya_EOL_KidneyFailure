@@ -1,0 +1,124 @@
+<%- include('partials/top', { pageTitle: 'Dashboard' }) %>
+<%
+  const max = Math.max(1, ...stats.daily.map((d) => d.views));
+  const W = 720, H = 180, padB = 2, padT = 8;
+  const n = stats.daily.length;
+  const slot = W / n;
+  const barW = Math.max(2, Math.min(28, slot - 2));
+  const scale = (v) => Math.round(((H - padB - padT) * v) / max);
+  const niceMax = max;
+  const shortDate = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const pct = Math.round((guide.done / guide.total) * 100);
+%>
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+          <h1 class="admin-title mb-1">Welcome back<%= admin.name ? ', ' + admin.name : '' %></h1>
+          <p class="text-soft mb-0">How the website is doing over the last <%= stats.days %> days.</p>
+        </div>
+        <nav class="btn-group" aria-label="Time range">
+          <% for (const d of [7, 30, 90, 365]) { %>
+          <a class="btn btn-sm <%= d === stats.days ? 'btn-grace' : 'btn-outline-grace' %>" href="/admin?days=<%= d %>"<% if (d === stats.days) { %> aria-current="page"<% } %>><%= d === 365 ? '1 year' : d + ' days' %></a>
+          <% } %>
+        </nav>
+      </div>
+
+      <% if (guide.done < guide.total) { %>
+      <a class="launch-banner mb-4" href="/admin/launch">
+        <div>
+          <strong>Launch guide: <%= guide.done %> of <%= guide.total %> steps done</strong>
+          <span>See what’s left before the website is fully ready.</span>
+        </div>
+        <div class="launch-meter" role="img" aria-label="<%= pct %>% complete"><span class="w-<%= Math.round(pct / 5) * 5 %>"></span></div>
+      </a>
+      <% } %>
+
+      <% if (!settings.analytics_enabled) { %>
+      <div class="alert alert-warning">Visitor statistics are switched off in <a href="/admin/settings#group-analytics">Settings</a>. The numbers below won’t change until they’re switched back on.</div>
+      <% } %>
+
+      <div class="stat-grid mb-4">
+        <div class="stat-tile"><span class="stat-label">Page views</span><span class="stat-value"><%= h.number(stats.views) %></span></div>
+        <div class="stat-tile"><span class="stat-label">Visitors</span><span class="stat-value"><%= h.number(stats.visitors) %></span><span class="stat-hint">unique per day</span></div>
+        <div class="stat-tile"><span class="stat-label">Journal reads</span><span class="stat-value"><%= h.number(stats.reads) %></span><span class="stat-hint">read to the end</span></div>
+        <div class="stat-tile"><span class="stat-label">Buy clicks</span><span class="stat-value"><%= h.number(stats.buyClicks) %></span><span class="stat-hint">went to Payhip</span></div>
+        <div class="stat-tile"><span class="stat-label">Donate clicks</span><span class="stat-value"><%= h.number(stats.donateClicks) %></span><span class="stat-hint">went to BackaBuddy</span></div>
+      </div>
+
+      <section class="admin-card mb-4" aria-labelledby="chart-title">
+        <h2 class="admin-card-title" id="chart-title">Page views per day</h2>
+        <% if (stats.views === 0) { %>
+        <p class="text-soft mb-0">No visits recorded yet in this period. Once the website is shared, visits will appear here.</p>
+        <% } else { %>
+        <div class="chart-wrap">
+          <svg class="bar-chart" viewBox="0 0 <%= W %> <%= H %>" role="img" aria-labelledby="chart-title" preserveAspectRatio="none">
+            <line x1="0" x2="<%= W %>" y1="<%= H - padB %>" y2="<%= H - padB %>" class="axis" />
+            <% stats.daily.forEach((d, i) => { const bh = scale(d.views); const x = Math.round(i * slot + (slot - barW) / 2); %>
+            <g class="bar" tabindex="0" data-tip="<%= shortDate(d.day) %>: <%= d.views %> views, <%= d.visitors %> visitors">
+              <rect class="hit" x="<%= Math.round(i * slot) %>" y="0" width="<%= Math.ceil(slot) %>" height="<%= H - padB %>" />
+              <% if (bh > 0) { %><rect class="mark" x="<%= x %>" y="<%= H - padB - bh %>" width="<%= barW %>" height="<%= bh %>" rx="<%= Math.min(4, barW / 2) %>" /><% } %>
+            </g>
+            <% }) %>
+          </svg>
+          <div class="chart-axis" aria-hidden="true">
+            <span><%= shortDate(stats.daily[0].day) %></span>
+            <% if (n > 2) { %><span><%= shortDate(stats.daily[Math.floor((n - 1) / 2)].day) %></span><% } %>
+            <span><%= shortDate(stats.daily[n - 1].day) %></span>
+          </div>
+          <div class="chart-tip" role="status" aria-live="polite" hidden></div>
+          <p class="small text-soft mt-2 mb-0">Highest day: <%= h.number(niceMax) %> views. Hover or tab onto a bar for details.</p>
+        </div>
+        <details class="mt-3">
+          <summary class="small">Show as a table</summary>
+          <div class="table-responsive mt-2">
+            <table class="table table-sm admin-table">
+              <thead><tr><th scope="col">Day</th><th scope="col" class="text-end">Views</th><th scope="col" class="text-end">Visitors</th></tr></thead>
+              <tbody><% for (const d of [...stats.daily].reverse()) { %><tr><td><%= shortDate(d.day) %></td><td class="text-end"><%= d.views %></td><td class="text-end"><%= d.visitors %></td></tr><% } %></tbody>
+            </table>
+          </div>
+        </details>
+        <% } %>
+      </section>
+
+      <div class="row g-4">
+        <div class="col-xl-7">
+          <section class="admin-card h-100" aria-labelledby="posts-title">
+            <h2 class="admin-card-title" id="posts-title">Journal posts</h2>
+            <div class="table-responsive">
+              <table class="table admin-table align-middle mb-0">
+                <thead><tr><th scope="col">Post</th><th scope="col" class="text-end">Views</th><th scope="col" class="text-end">Reads</th></tr></thead>
+                <tbody>
+                  <% for (const p of stats.posts) { %>
+                  <tr><td><a href="/journal/<%= p.slug %>" target="_blank" rel="noopener"><%= p.title %></a></td><td class="text-end"><%= h.number(p.views) %></td><td class="text-end"><%= h.number(p.reads) %></td></tr>
+                  <% } %>
+                  <% if (!stats.posts.length) { %><tr><td colspan="3" class="text-soft">No published posts yet.</td></tr><% } %>
+                </tbody>
+              </table>
+            </div>
+            <p class="small text-soft mt-2 mb-0">A “read” is counted when someone scrolls to the end of a post and has spent at least 15 seconds on it.</p>
+          </section>
+        </div>
+        <div class="col-xl-5">
+          <section class="admin-card mb-4" aria-labelledby="sources-title">
+            <h2 class="admin-card-title" id="sources-title">Where visitors came from</h2>
+            <table class="table admin-table mb-0">
+              <tbody>
+                <% for (const s of stats.sources) { %><tr><td><%= s.source %></td><td class="text-end"><%= h.number(s.views) %></td></tr><% } %>
+                <% if (!stats.sources.length) { %><tr><td class="text-soft">No visits yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </section>
+          <section class="admin-card" aria-labelledby="pages-title">
+            <h2 class="admin-card-title" id="pages-title">Most visited pages</h2>
+            <table class="table admin-table mb-0">
+              <tbody>
+                <% for (const p of stats.pages) { %><tr><td><code><%= p.path %></code></td><td class="text-end"><%= h.number(p.views) %></td></tr><% } %>
+                <% if (!stats.pages.length) { %><tr><td class="text-soft">No visits yet.</td></tr><% } %>
+              </tbody>
+            </table>
+            <% if (stats.devices.length) { %>
+            <p class="small text-soft mt-3 mb-0">Devices: <%= stats.devices.map((d) => `${d.device} ${Math.round((d.views / stats.views) * 100)}%`).join(' · ') %></p>
+            <% } %>
+          </section>
+        </div>
+      </div>
+<%- include('partials/bottom') %>

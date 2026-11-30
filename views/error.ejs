@@ -1,0 +1,15 @@
+<%- include('partials/head', { title }) %>
+<%- include('partials/nav') %>
+
+  <main id="main">
+    <header class="page-header">
+      <div class="container text-center">
+        <span class="eyebrow"><%= status === 404 ? 'Page not found' : 'Error ' + status %></span>
+        <h1><%= status === 404 ? 'This page is still in the waiting room' : title %></h1>
+        <p class="lede mx-auto measure mb-4"><%= message %></p>
+        <a class="btn btn-grace" href="<%= isAdmin ? '/admin' : '/' %>"><%= isAdmin ? 'Back to the back office' : 'Back to the homepage' %></a>
+      </div>
+    </header>
+  </main>
+
+<%- include('partials/footer') %>

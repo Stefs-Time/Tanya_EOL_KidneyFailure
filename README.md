@@ -1,97 +1,184 @@
 # Tanya Druez: Grace in the Waiting
 
-Website for Tanya Druez, author of the memoir **Grace in the Waiting**. It sells the book (via Payhip), shares her story, links to her BackaBuddy campaign, explains kidney failure in plain language, and will host her journal (blog).
+Website and back office for Tanya Druez, author of the memoir **Grace in the Waiting**.
 
-## Status
+- **Public site:** homepage (her story, the book, a sample chapter, the fundraising campaign), a kidney-failure guide, the journal (blog), a privacy notice, RSS feed and sitemap.
+- **Back office (`/admin`):** for a non-technical owner. Write and publish journal posts with photos, change every link, price and piece of site text in **Settings**, see visitor statistics on the **Dashboard**, follow the **Launch guide**, and manage who can log in.
+- **E-book build:** turns the Word manuscript into a typeset PDF and EPUB. The book is sold and delivered by Payhip.
 
-**Phase 1 (this version): static site served by Express.**
+> **This repository is public.** The book manuscript, PDF and EPUB must never be committed. They live in `book/private/`, which is git-ignored.
 
-| Page | Route | Notes |
-|---|---|---|
-| Home | `/` | Hero, about Tanya, journey timeline, book, support/campaign, kidney-failure teaser, journal teaser |
-| Kidney failure guide | `/kidney-failure` | General information + verified external resources |
-| Journal | `/journal` | Empty state until the blog backend exists |
-| 404 | any unknown route | |
-| Health check | `/healthz` | `{"success":true,"data":{"status":"ok"}}` |
+---
 
-**Phase 2 (not built yet):** PostgreSQL-backed journal with an admin area for Tanya to write and publish posts. When that lands, the duplicated nav/footer in the HTML files moves into server-side templates.
+## Handover in one paragraph
+
+A developer sets up Railway once (section "Deploying to Railway" below, about 15 minutes). After that, everything is done in the back office: log in at `/admin`, open **Launch guide**, and work through the list. It checks itself where it can. Day to day, the owner only uses **Journal posts**, **Settings** and the **Dashboard**.
+
+---
 
 ## Stack
 
-- Node.js ≥ 20, Express 5, Helmet 8 (CSP and security headers)
-- Bootstrap 5.3 served from `node_modules` (pinned by `package-lock.json`, no script CDN)
-- Google Fonts: Fraunces, Source Sans 3, Caveat
-- No database yet
+| Part | Choice |
+|---|---|
+| Runtime | Node.js 22, Express 5 |
+| Database | PostgreSQL (Railway Postgres) |
+| Views | Server-rendered EJS templates, Bootstrap 5.3, no front-end framework |
+| Auth | Email + password, argon2id hashes, server-side sessions stored in Postgres |
+| Posts | Markdown with raw HTML disabled (XSS-safe), rendered on the server |
+| Photos | Re-encoded to WebP with `sharp` (strips GPS/EXIF), stored in Postgres |
+| Statistics | Own cookie-free analytics in Postgres; no third-party scripts |
+| Hosting | Railway |
 
-## Local development
+Architecture: a modular monolith.
 
-```bash
-npm install
-npm run dev     # restarts on change, http://localhost:3000
-npm test        # node:test smoke tests for routes and security headers
 ```
+server.js                startup: config check → migrations → first admin → listen; graceful shutdown
+src/config.js            environment variables (validated at startup)
+src/app.js               Express app: security headers, sessions, routes, errors
+src/routes/public.js     public pages, journal, feed, sitemap, robots, /media/:id
+src/routes/api.js        POST /api/events (reads, Buy/Donate clicks)
+src/routes/admin.js      back office
+src/settings/            the editable settings (schema.js lists every one) and their store
+src/analytics/           cookie-free visitor statistics
+src/launch/checklist.js  the Launch guide content and automatic checks
+src/repos/               database access (users, posts, media)
+src/lib/                 markdown, CSRF, slugs, image processing
+src/db/migrations/       SQL/JS migrations, applied automatically at startup
+src/db/seed/             the journal excerpts from the book (seeded once)
+views/                   EJS templates (public + views/admin)
+public/                  CSS, JS, images, favicon
+book/                    e-book build tool (book/private/ is git-ignored)
+test/                    unit + integration tests (real PostgreSQL)
+```
+
+---
+
+## What can be changed where
+
+| Change | Where |
+|---|---|
+| Journal posts, photos | Back office → Journal posts |
+| Book price, buy link, format, length | Back office → Settings → The book |
+| Campaign on/off, link, goal, text | Back office → Settings → Fundraising campaign |
+| Homepage heading and introduction; show/hide the book sample and organ-donor message | Back office → Settings → Homepage |
+| Site name, description, public address, author, location | Back office → Settings → Website |
+| Facebook, Instagram, contact email | Back office → Settings → Contact & social |
+| Statistics on/off, how long they are kept | Back office → Settings → Visitor statistics |
+| Who can log in, password resets | Back office → Users |
+| Long-form page text ("Meet Tanya", "Her journey" timeline, book blurb, kidney-failure guide) | Code: `views/index.ejs`, `views/kidney-failure.ejs` (developer) |
+| Database, session secret, first admin | Railway variables (developer, once) |
+
+The long-form page sections are deliberately in templates: they are carefully laid-out narrative, not settings. Making them editable would need a page builder, which is not justified yet.
+
+---
 
 ## Environment variables
 
-See `.env.example`.
+Copy `.env.example` to `.env` for local development.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `PORT` | No | Railway sets it automatically. Defaults to 3000. |
-| `NODE_ENV` | Recommended | Set to `production` on Railway (enables caching and `upgrade-insecure-requests`). |
+| `DATABASE_URL` | Yes | Postgres connection string. On Railway: reference `${{Postgres.DATABASE_URL}}`. Add `?sslmode=require` only if your database requires SSL (e.g. connecting over the public internet). |
+| `SESSION_SECRET` | Yes | At least 32 characters; use 48+ random characters. Changing it logs everyone out. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `NODE_ENV` | Yes on Railway | `production`: secure cookies, HTTPS upgrade, caching. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First deploy only | Creates the first back-office account **only when there are no accounts yet**. The password must be 12+ characters; the owner is forced to change it at first login. Remove `ADMIN_PASSWORD` afterwards. |
+| `PORT` | No | Railway sets it. Defaults to 3000. |
 | `HOST` | No | Defaults to `0.0.0.0`. |
+| `PG_POOL_MAX` | No | Database connections per instance. Default 10. |
+| `APP_TIMEZONE` | No | Day boundaries in statistics. Default `Africa/Johannesburg`. |
+| `TEST_DATABASE_URL` | Tests only | Database the test suite may wipe. |
+
+Everything else is a **setting** in the back office, stored in the database.
+
+---
+
+## Local development
+
+Prerequisites: Node.js 22, PostgreSQL 14+.
+
+```bash
+npm install
+cp .env.example .env        # then fill in DATABASE_URL and SESSION_SECRET
+npm run dev                 # http://localhost:3000, back office at /admin
+```
+
+Migrations run automatically at startup (`npm run migrate` runs them on their own). With `ADMIN_EMAIL`/`ADMIN_PASSWORD` set in `.env`, the first start creates the first account.
+
+### Tests
+
+The integration tests use a real PostgreSQL database and **wipe it** on every run. Point them at a dedicated database:
+
+```bash
+createdb tanya_test
+TEST_DATABASE_URL=postgres://user:pass@localhost:5432/tanya_test npm test
+```
+
+They cover the public pages and security headers, XSS handling, drafts, the CSRF and login protections, the forced password change, settings validation, image re-encoding, statistics (including bot and admin exclusion), the launch guide and user management.
+
+### Emergency account tools
+
+If nobody can log in (e.g. the only admin forgot their password and no second user exists), run these with the production `DATABASE_URL`. You can use Railway's CLI: `railway run npm run admin:reset`.
+
+```bash
+npm run admin:reset     # set a new password for an existing account
+npm run admin:create    # create another account
+```
+
+---
 
 ## Deploying to Railway
 
-1. Create a new Railway project → **Deploy from GitHub repo** → select this repo.
-2. Railway detects Node and runs `npm ci` then `npm start`.
-3. Add variable `NODE_ENV=production`.
-4. Settings → Healthcheck path: `/healthz`.
-5. Settings → Networking → generate a domain, or attach a custom domain.
+1. **Create the project.** In Railway: New Project → Deploy from GitHub repo → select this repository and the branch to deploy.
+2. **Add the database.** In the project: Create → Database → PostgreSQL.
+3. **Set variables** on the website service (Variables tab):
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `SESSION_SECRET` = a freshly generated value (see above)
+   - `NODE_ENV` = `production`
+   - `ADMIN_EMAIL` = the owner's email, and `ADMIN_PASSWORD` = a temporary password of 12+ characters
+4. **Health check.** Service → Settings → Deploy → Healthcheck Path: `/healthz`. It returns 200 only when the database is reachable.
+5. **Domain.** Service → Settings → Networking → Generate Domain (or add a custom domain and copy the DNS record into your registrar).
+6. **Deploy.** Railway builds with Railpack (`npm ci`, then `npm start`). Node 22 is taken from `engines` in `package.json`. Migrations run at startup, guarded by a Postgres advisory lock so overlapping deploys can't run them twice.
+7. **First login.** Open `https://<your-domain>/admin`, log in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`, choose a new password, then **delete `ADMIN_PASSWORD`** from Railway.
+8. **Finish in the back office:** Settings → Website → Website address, then the Launch guide.
+9. **Backups:** Postgres service → Backups → enable scheduled backups. All posts, photos, settings and statistics live in this one database.
 
-The server handles `SIGTERM` for graceful redeploys. No persistent disk is used.
+Notes:
+- **Single instance assumed.** Login rate limiting and the settings cache are in memory. If you ever scale to several replicas, move rate limiting to a shared store; settings already refresh every 30 seconds.
+- No `railway.json` is used. Railway's config-as-code file is deprecated (supported until 2027-01-01), so the health check is set in the dashboard.
+- No persistent disk is used. Photos are stored in Postgres (fine for a personal blog; revisit if it grows to thousands of large photos).
 
-## Content sources
+---
 
-All content comes from Tanya's own public pages:
+## Security summary
 
-- Book: <https://payhip.com/b/qYOXC> (title, price R150, description, cover)
-- Campaign: <https://www.backabuddy.co.za/campaign/faith-over-fear~2> (story excerpt, R100 000 goal, portrait photo)
-- Back-cover blurb is transcribed from the cover image.
+- **Passwords:** argon2id (19 MiB, t=2), 12-character minimum, a forced change of temporary passwords, and all of a user's sessions ended when their password changes.
+- **Sessions:** server-side in Postgres; cookie is `HttpOnly`, `SameSite=Lax`, `Secure` in production, 8-hour rolling expiry. A new session ID is issued at login.
+- **Requests:** CSRF tokens on every back-office form and fetch. Login is rate limited (10 failures per 15 minutes per IP), and failed logins give the same answer for unknown emails and wrong passwords.
+- **Content:** a strict Content-Security-Policy (no inline scripts or styles), and Markdown with raw HTML disabled. Images are only served from our own uploads.
+- **Uploads:** 15 MB limit, decoded and re-encoded by `sharp` (so non-images are rejected and metadata stripped), served as WebP.
+- **Visitor privacy:** no cookies for visitors, IP addresses never stored, and visitor hashes use a daily salt that is then deleted. Statistics are purged after the retention period. See `/privacy`.
+- **Back office:** `no-store` caching and `noindex` on every page.
 
-Hard-coded values to update if they change: **book price (R150)** and **campaign goal (R100 000)** in `public/index.html`.
-
-## Project structure
-
-```
-server.js            # startup, PORT validation, graceful shutdown
-src/app.js           # Express app: helmet/CSP, static files, 404, errors
-public/              # HTML pages, css/, js/, images/
-test/app.test.js     # route and header smoke tests
-```
-
-## Known limitations
-
-- The nav and footer are repeated in each HTML file. They move into templates in Phase 2.
-- No Open Graph image yet, because that needs the final absolute domain.
-- Fonts load from Google Fonts, which is a third-party request.
+---
 
 ## E-book build (PDF + EPUB)
 
-`book/build-book.js` turns the author's Word manuscript into a typeset A5 PDF and an EPUB. The PDF includes a cover, title and copyright pages, a contents page with verified page numbers, clean bookmarks and tagging for accessibility.
-
-**The manuscript and outputs live in `book/private/`, which is git-ignored. This repository is public, so never commit the book.**
+`book/build-book.js` turns the Word manuscript into a typeset A5 PDF and an EPUB. The PDF has a cover, title and copyright pages, a contents page with verified page numbers, clean bookmarks, and PDF tagging for accessibility.
 
 Requirements: `pandoc`, `pdftotext`/`pdfinfo` (poppler-utils), Python 3 with `pypdf`, and Playwright with Chromium. Fonts load from Google Fonts at build time.
 
 ```bash
-# put the manuscript and front-cover image in book/private/
-node book/build-book.js \
-  --in book/private/Grace_in_the_Waiting.docx \
-  --cover book/private/cover-front.jpg \
-  --out book/private/out
+# put the manuscript and the front-cover image in book/private/
+npm run book:build -- --in book/private/Grace_in_the_Waiting.docx --cover book/private/cover-front.jpg --out book/private/out
 ```
 
-The build prints the chapter list it detected. Check it after every manuscript edit: chapters are renumbered in order, and any gap or missing title in the manuscript is reported.
+The build prints the chapter list it detected. Check it after every manuscript edit: chapters are renumbered in order, and missing titles are reported. Upload the results to the Payhip product, replacing any previous files.
 
-Sales and delivery go through Payhip. Upload the PDF and EPUB to the Payhip product, replacing the DOCX.
+---
+
+## Known limitations
+
+- **Password reset by email isn't available:** there is no email service. Another back-office user resets it, or the developer uses `npm run admin:reset`.
+- **Long-form page text is code:** see "What can be changed where".
+- **Fonts come from Google:** they load from Google Fonts, a third-party request mentioned in the privacy notice.
+- **Statistics are approximate:** visitors who block JavaScript still count as page views, but not as reads or clicks.

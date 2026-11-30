@@ -1,0 +1,22 @@
+<%- include('partials/top', { pageTitle: 'My account' }) %>
+      <h1 class="admin-title">My account</h1>
+      <% if (admin.must_change_password) { %>
+      <div class="alert alert-warning" role="status">Welcome! Before you continue, please replace the temporary password with one only you know.</div>
+      <% } %>
+      <section class="admin-card measure-wide" aria-labelledby="pw-title">
+        <h2 class="admin-card-title" id="pw-title">Change password</h2>
+        <p class="small text-soft">Use at least 12 characters. A short sentence you’ll remember works well, for example <em>dachshunds steal my spot on the couch</em>.</p>
+        <form method="post" action="/admin/account" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="text" name="username" value="<%= admin.email %>" autocomplete="username" class="d-none" readonly>
+          <% for (const [name, label, ac] of [['current_password', 'Current password', 'current-password'], ['new_password', 'New password', 'new-password'], ['confirm_password', 'New password again', 'new-password']]) { %>
+          <div class="mb-3">
+            <label class="form-label" for="<%= name %>"><%= label %></label>
+            <input class="form-control<%= errors[name] ? ' is-invalid' : '' %>" id="<%= name %>" name="<%= name %>" type="password" autocomplete="<%= ac %>" required>
+            <% if (errors[name]) { %><div class="invalid-feedback d-block"><%= errors[name] %></div><% } %>
+          </div>
+          <% } %>
+          <button class="btn btn-grace">Change password</button>
+        </form>
+      </section>
+<%- include('partials/bottom') %>

@@ -3,18 +3,44 @@
 const path = require('node:path');
 const express = require('express');
 const helmet = require('helmet');
+const session = require('express-session');
+const PgSession = require('connect-pg-simple')(session);
+
+const { createSettingsStore } = require('./settings/store');
+const { createAnalytics } = require('./analytics');
+const { createPostsRepo } = require('./repos/posts');
+const { createMediaRepo } = require('./repos/media');
+const { createUsersRepo } = require('./repos/users');
+const viewHelpers = require('./views/helpers');
+const publicRoutes = require('./routes/public');
+const apiRoutes = require('./routes/api');
+const adminRoutes = require('./routes/admin');
+
+const ROOT = path.join(__dirname, '..');
 
 /**
- * Builds the Express app. Kept separate from server.js so tests can
- * exercise it without binding a port.
+ * Builds the Express app. Kept separate from server.js so tests can run it
+ * against a test database without binding a port.
  */
-function createApp({ publicDir }) {
+function createApp({ config, pool }) {
   const app = express();
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = config.isProd;
+
+  const settings = createSettingsStore(pool);
+  const repos = {
+    posts: createPostsRepo(pool),
+    media: createMediaRepo(pool),
+    users: createUsersRepo(pool),
+  };
+  const analytics = createAnalytics(pool, { getSettings: () => settings.getAll() });
+  const ctx = { config, pool, settings, repos, analytics };
 
   app.disable('x-powered-by');
-  // Railway terminates TLS at its proxy; trust one hop so req.secure/req.ip are correct.
+  // Railway terminates TLS at its proxy; trust one hop so req.secure and req.ip are correct.
   app.set('trust proxy', 1);
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(ROOT, 'views'));
+  if (isProd) app.set('view cache', true);
 
   app.use(
     helmet({
@@ -32,17 +58,20 @@ function createApp({ publicDir }) {
           'upgrade-insecure-requests': isProd ? [] : null,
         },
       },
-      // Allow outbound links to Payhip/BackaBuddy to know where visitors came from.
       referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }),
   );
 
-  app.get('/healthz', (req, res) => {
-    res.json({ success: true, data: { status: 'ok' } });
+  app.get('/healthz', async (req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      res.json({ success: true, data: { status: 'ok' } });
+    } catch {
+      res.status(503).json({ success: false, error: { code: 'DB_UNAVAILABLE', message: 'Database unavailable' } });
+    }
   });
 
-  // Bootstrap is served from the installed package so versions stay pinned
-  // by package-lock.json and no third-party script CDN is needed.
+  // Static assets first: no session or database work for CSS/JS/images.
   app.use(
     '/vendor/bootstrap',
     express.static(path.join(path.dirname(require.resolve('bootstrap/package.json')), 'dist'), {
@@ -50,30 +79,68 @@ function createApp({ publicDir }) {
       index: false,
     }),
   );
+  app.use(express.static(path.join(ROOT, 'public'), { maxAge: isProd ? '1h' : 0, index: false }));
 
+  // Sessions are only created when someone logs in (saveUninitialized: false),
+  // so ordinary visitors get no cookie and cause no session database writes.
   app.use(
-    express.static(publicDir, {
-      extensions: ['html'], // /kidney-failure -> kidney-failure.html
-      maxAge: isProd ? '1h' : 0,
-      setHeaders(res, filePath) {
-        if (filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
-        }
-      },
+    session({
+      name: 'tanya.sid',
+      store: new PgSession({
+        pool,
+        tableName: 'user_sessions',
+        createTableIfMissing: false,
+        pruneSessionInterval: config.isTest ? false : 15 * 60,
+      }),
+      secret: config.sessionSecret,
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      cookie: { httpOnly: true, secure: isProd, sameSite: 'lax', maxAge: 8 * 60 * 60 * 1000 },
     }),
   );
 
+  app.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 200 }));
+
+  // Settings and helpers for every view.
+  app.use(async (req, res, next) => {
+    try {
+      res.locals.settings = await settings.getAll();
+      res.locals.h = viewHelpers;
+      res.locals.currentPath = req.path;
+      res.locals.isAdmin = Boolean(req.session?.adminId);
+      res.locals.siteOrigin = res.locals.settings.site_url || `${req.protocol}://${req.get('host')}`;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.use(analytics.pageViewMiddleware());
+
+  app.use('/api', apiRoutes(ctx));
+  app.use('/admin', adminRoutes(ctx));
+  app.use('/', publicRoutes(ctx));
+
   app.use((req, res) => {
-    res.status(404).sendFile(path.join(publicDir, '404.html'));
+    res.status(404).render('error', { status: 404, title: 'Page not found', message: 'We couldn’t find what you were looking for. It may have moved, or the link may be mistyped.' });
   });
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(err.status && err.status < 500 ? err.status : 500).type('text/plain').send('Something went wrong.');
+    const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (status >= 500) console.error(err);
+    const message = status >= 500 ? 'Something went wrong on our side. Please try again in a moment.' : err.message;
+    if (req.path.startsWith('/api') || req.accepts(['html', 'json']) === 'json') {
+      return res.status(status).json({ success: false, error: { code: status >= 500 ? 'SERVER_ERROR' : 'REQUEST_ERROR', message } });
+    }
+    if (!res.locals.settings) {
+      return res.status(status).type('text/plain').send(message);
+    }
+    return res.status(status).render('error', { status, title: status === 403 ? 'Not allowed' : 'Something went wrong', message });
   });
 
-  return app;
+  return Object.assign(app, { ctx });
 }
 
 module.exports = { createApp };

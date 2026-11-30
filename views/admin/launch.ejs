@@ -1,0 +1,58 @@
+<%- include('partials/top', { pageTitle: 'Launch guide' }) %>
+<% const pct = Math.round((guide.done / guide.total) * 100); %>
+      <h1 class="admin-title">Launch guide</h1>
+      <p class="text-soft measure-wide">Everything needed to take the website live and hand it over. Items marked <span class="badge text-bg-light border">Checked automatically</span> tick themselves once they’re done. Tick the others yourself as you complete them.</p>
+      <div class="admin-card mb-4 d-flex flex-wrap align-items-center gap-3">
+        <div class="launch-meter launch-meter--lg flex-grow-1" role="img" aria-label="<%= pct %>% complete"><span class="w-<%= Math.round(pct / 5) * 5 %>"></span></div>
+        <strong><%= guide.done %> of <%= guide.total %> done</strong>
+      </div>
+
+      <% for (const s of guide.sections) { %>
+      <section class="admin-card mb-4" aria-labelledby="ls-<%= s.id %>">
+        <h2 class="admin-card-title" id="ls-<%= s.id %>"><%= s.title %></h2>
+        <p class="small text-soft"><%= s.intro %></p>
+        <ul class="checklist">
+          <% for (const item of s.items) { %>
+          <li id="item-<%= item.key %>" class="<%= item.done ? 'is-done' : '' %>">
+            <span class="check-icon" aria-hidden="true"><%= item.done ? '✓' : '' %></span>
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <strong><%= item.title %></strong>
+                <span class="visually-hidden"><%= item.done ? '(done)' : '(not done)' %></span>
+                <span class="badge text-bg-light border"><%= item.who %></span>
+                <% if (item.kind === 'auto') { %><span class="badge text-bg-light border">Checked automatically</span><% } %>
+              </div>
+              <p class="small mb-1"><%= item.how %></p>
+              <% if (item.kind === 'manual' && item.done && item.doneAt) { %><p class="small text-soft mb-0">Ticked <%= h.formatDateTime(item.doneAt) %><%= item.doneBy ? ' by ' + item.doneBy : '' %></p><% } %>
+            </div>
+            <% if (item.kind === 'manual') { %>
+            <form method="post" action="/admin/launch/<%= item.key %>" class="flex-shrink-0">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="done" value="<%= item.done ? 'false' : 'true' %>">
+              <button class="btn btn-sm <%= item.done ? 'btn-outline-secondary' : 'btn-grace' %>"><%= item.done ? 'Undo' : 'Mark done' %></button>
+            </form>
+            <% } %>
+          </li>
+          <% } %>
+        </ul>
+      </section>
+      <% } %>
+
+      <section class="admin-card mb-4" aria-labelledby="ls-tech">
+        <h2 class="admin-card-title" id="ls-tech">For the developer: Railway variables</h2>
+        <p class="small text-soft">These few values can’t be changed in the back office, because the website needs them before anyone can log in, or because they must stay secret. Set them once in Railway → the website service → Variables.</p>
+        <div class="table-responsive">
+          <table class="table admin-table small">
+            <thead><tr><th scope="col">Variable</th><th scope="col">What it’s for</th><th scope="col">Value</th></tr></thead>
+            <tbody>
+              <tr><td><code>DATABASE_URL</code></td><td>Where the database is.</td><td>Reference the Postgres service: <code>${{Postgres.DATABASE_URL}}</code></td></tr>
+              <tr><td><code>SESSION_SECRET</code></td><td>Keeps back-office logins secure.</td><td>A long random value (48+ characters). Generate one; never share it.</td></tr>
+              <tr><td><code>NODE_ENV</code></td><td>Turns on production security.</td><td><code>production</code></td></tr>
+              <tr><td><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>Create the very first back-office account on an empty database.</td><td>Your email and a temporary password (12+ characters). Delete <code>ADMIN_PASSWORD</code> after the first login.</td></tr>
+              <tr><td><code>PORT</code></td><td>Network port.</td><td>Set by Railway automatically. Don’t add it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small mb-0">Health check path: <code>/healthz</code>. Full technical notes are in the project’s README.</p>
+      </section>
+<%- include('partials/bottom') %>

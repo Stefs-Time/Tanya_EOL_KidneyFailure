@@ -1,0 +1,22 @@
+<%- include('partials/top', { pageTitle: 'Photos' }) %>
+      <h1 class="admin-title">Photos</h1>
+      <p class="text-soft">Photos uploaded to posts. They are resized and stripped of hidden location data automatically. To add a photo, use the Photo button while writing a post.</p>
+      <% if (!items.length) { %>
+      <div class="admin-card text-center py-5 text-soft">No photos yet.</div>
+      <% } else { %>
+      <div class="media-grid">
+        <% for (const m of items) { %>
+        <figure class="media-item">
+          <img src="/media/<%= m.id %>" alt="<%= m.alt_text %>" loading="lazy">
+          <figcaption>
+            <span class="small text-soft"><%= m.width %>×<%= m.height %> · <%= Math.round(m.byte_size / 1024) %> KB</span>
+            <form method="post" action="/admin/media/<%= m.id %>/delete" data-confirm="Delete this photo? Any post using it will show nothing in its place.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-sm btn-link text-danger p-0">Delete</button>
+            </form>
+          </figcaption>
+        </figure>
+        <% } %>
+      </div>
+      <% } %>
+<%- include('partials/bottom') %>
