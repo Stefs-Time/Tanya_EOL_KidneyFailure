@@ -1,0 +1,21 @@
+{
+  "name": "tanya-druez-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Website for Tanya Druez: her memoir Grace in the Waiting, her story, and information about living with kidney failure.",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.9",
+    "express": "5.3.0",
+    "helmet": "8.3.0"
+  }
+}
