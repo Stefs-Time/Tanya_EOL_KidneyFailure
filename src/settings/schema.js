@@ -12,7 +12,7 @@
 const GROUPS = [
   { id: 'site', title: 'Website', help: 'How the site introduces itself, in browser tabs, search results and link previews.' },
   { id: 'home', title: 'Homepage', help: 'The words visitors see first.' },
-  { id: 'book', title: 'The book', help: 'Details shown wherever the book is mentioned. Keep these in step with Payhip.' },
+  { id: 'book', title: 'The book', help: 'Details shown wherever the book is mentioned. Where people can buy it is managed under Where to buy.' },
   { id: 'campaign', title: 'Fundraising campaign', help: 'The BackaBuddy campaign section on the homepage.' },
   { id: 'social', title: 'Contact & social', help: 'Links shown in the footer. Leave blank to hide.' },
   { id: 'journal', title: 'Journal', help: 'How journal posts are listed and the book box shown on excerpt posts.' },
@@ -35,9 +35,8 @@ const SETTINGS = [
 
   // Book
   { key: 'book_title', group: 'book', type: 'text', label: 'Book title', default: 'Grace in the Waiting', max: 120 },
-  { key: 'book_price', group: 'book', type: 'text', label: 'Price (as shown)', default: 'R150', max: 20, help: 'Exactly as it should appear, e.g. R150. Change it on Payhip too.' },
-  { key: 'book_buy_url', group: 'book', type: 'url', label: 'Buy link', default: 'https://payhip.com/b/qYOXC', max: 300, help: 'Where every “Buy” button goes, normally the Payhip product page.' },
-  { key: 'book_format', group: 'book', type: 'text', label: 'Format', default: 'PDF & EPUB', max: 40, help: 'Must match the files uploaded to Payhip.' },
+  { key: 'book_price', group: 'book', type: 'text', label: 'Price (as shown)', default: 'R150', max: 20, help: 'Exactly as it should appear, e.g. R150. Prices on other stores are set on those stores.' },
+  { key: 'book_format', group: 'book', type: 'text', label: 'Format', default: 'PDF & EPUB', max: 40, help: 'What buyers get when buying directly (e.g. on Payhip). Must match the files uploaded there.' },
   { key: 'book_length', group: 'book', type: 'text', label: 'Length', default: '217 pages', max: 40 },
   { key: 'book_inside_heading', group: 'book', type: 'text', label: '“What’s inside” heading', default: 'Seventeen chapters. Zero sugar-coating.', max: 120 },
 

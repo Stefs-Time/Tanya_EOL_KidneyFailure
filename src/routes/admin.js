@@ -14,6 +14,7 @@ const { validatePassword } = require('../repos/users');
 const { GROUPS, SETTINGS, coerce } = require('../settings/schema');
 const { loadGuide, setManual } = require('../launch/checklist');
 const { decoratePost } = require('./public');
+const { CATALOG, BY_KEY: STORE_BY_KEY, validateStoreUrl } = require('../stores/catalog');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -139,7 +140,8 @@ module.exports = function adminRoutes(ctx) {
       loadGuide({ req, config, settings: res.locals.settings, pool }),
       repos.posts.countPublished(),
     ]);
-    res.render('admin/dashboard', { stats, guide, published, section: 'dashboard' });
+    const storeNames = Object.fromEntries(CATALOG.map((c) => [c.key, c.name]));
+    res.render('admin/dashboard', { stats, guide, published, storeNames, section: 'dashboard' });
   });
 
   // ---------- Posts ----------
@@ -241,6 +243,82 @@ module.exports = function adminRoutes(ctx) {
     await repos.media.remove(req.params.id);
     flash(req, 'Photo deleted. Any post that showed it will no longer display it.');
     res.redirect('/admin/media');
+  });
+
+  // ---------- Where to buy ----------
+  const validateStore = (body, storeKey) => {
+    const errors = {};
+    const def = STORE_BY_KEY.get(storeKey);
+    const label = String(body.label ?? '').trim().replace(/\s+/g, ' ') || def?.name || '';
+    const note = String(body.note ?? '').trim().replace(/\s+/g, ' ');
+    const url = validateStoreUrl(storeKey, body.url);
+    if (url.error) errors.url = url.error;
+    if (!label || label.length > 60) errors.label = 'Give it a name of up to 60 characters.';
+    if (note.length > 200) errors.note = 'Keep this under 200 characters.';
+    return { errors, data: { store: storeKey, label, url: url.value ?? String(body.url ?? ''), note, enabled: body.enabled === 'on' } };
+  };
+
+  router.get('/stores', async (req, res) => {
+    res.render('admin/stores', { stores: await repos.stores.listAll(), catalog: CATALOG, section: 'stores' });
+  });
+
+  router.get('/stores/new', (req, res) => {
+    const def = STORE_BY_KEY.get(String(req.query.store ?? ''));
+    if (!def) return res.redirect('/admin/stores');
+    return res.render('admin/store-form', {
+      def,
+      link: { store: def.key, label: def.key === 'custom' ? '' : def.name, url: '', note: def.defaultNote, enabled: true },
+      errors: {},
+      isNew: true,
+      section: 'stores',
+    });
+  });
+
+  router.post('/stores', async (req, res) => {
+    const def = STORE_BY_KEY.get(String(req.body.store ?? ''));
+    if (!def) throw httpError(400, 'Unknown store.');
+    const { errors, data } = validateStore(req.body, def.key);
+    if (Object.keys(errors).length) {
+      return res.status(422).render('admin/store-form', { def, link: data, errors, isNew: true, section: 'stores' });
+    }
+    await repos.stores.create(data);
+    flash(req, `${data.label} added. It now appears on the website.`);
+    return res.redirect('/admin/stores');
+  });
+
+  router.get('/stores/:id/edit', async (req, res) => {
+    const id = parseId(req.params.id);
+    const link = id && (await repos.stores.findById(id));
+    if (!link) throw httpError(404, 'That store link doesn’t exist.');
+    res.render('admin/store-form', { def: STORE_BY_KEY.get(link.store) ?? STORE_BY_KEY.get('custom'), link, errors: {}, isNew: false, section: 'stores' });
+  });
+
+  router.post('/stores/:id', async (req, res) => {
+    const id = parseId(req.params.id);
+    const existing = id && (await repos.stores.findById(id));
+    if (!existing) throw httpError(404, 'That store link doesn’t exist.');
+    const def = STORE_BY_KEY.get(existing.store) ?? STORE_BY_KEY.get('custom');
+    const { errors, data } = validateStore(req.body, def.key);
+    if (Object.keys(errors).length) {
+      return res.status(422).render('admin/store-form', { def, link: { ...data, id }, errors, isNew: false, section: 'stores' });
+    }
+    await repos.stores.update(id, data);
+    flash(req, data.enabled ? `${data.label} saved.` : `${data.label} saved and hidden from the website.`);
+    return res.redirect('/admin/stores');
+  });
+
+  router.post('/stores/:id/move', async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw httpError(404, 'Not found');
+    await repos.stores.move(id, req.body.direction === 'up' ? -1 : 1);
+    res.redirect('/admin/stores');
+  });
+
+  router.post('/stores/:id/delete', async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id || !(await repos.stores.remove(id))) throw httpError(404, 'That store link doesn’t exist.');
+    flash(req, 'Store removed from the website.');
+    res.redirect('/admin/stores');
   });
 
   // ---------- Settings ----------

@@ -9,6 +9,7 @@ const { referrerSource, deviceFromUa } = require('../src/analytics');
 const { validatePassword } = require('../src/repos/users');
 const { loadConfig } = require('../src/config');
 const h = require('../src/views/helpers');
+const { validateStoreUrl } = require('../src/stores/catalog');
 
 test('slugify makes clean, valid slugs', () => {
   assert.equal(slugify('The machine switches off. The illness doesn’t.'), 'the-machine-switches-off-the-illness-doesnt');
@@ -37,7 +38,7 @@ test('markdown only allows uploaded images and opens external links safely', () 
 test('settings validation', () => {
   assert.deepEqual(coerce(BY_KEY.get('site_url'), 'https://www.example.co.za/path'), { value: 'https://www.example.co.za' });
   assert.ok(coerce(BY_KEY.get('site_url'), 'http://insecure.example').error);
-  assert.ok(coerce(BY_KEY.get('book_buy_url'), 'javascript:alert(1)').error);
+  assert.ok(coerce(BY_KEY.get('facebook_url'), 'javascript:alert(1)').error);
   assert.deepEqual(coerce(BY_KEY.get('campaign_enabled'), undefined), { value: false });
   assert.deepEqual(coerce(BY_KEY.get('journal_per_page'), '12'), { value: 12 });
   assert.ok(coerce(BY_KEY.get('journal_per_page'), '999').error);
@@ -65,7 +66,10 @@ test('password rules', () => {
 test('config fails clearly on missing or weak values', () => {
   assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /DATABASE_URL/);
   assert.throws(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SESSION_SECRET: 'short' }), /at least 32/);
-  assert.throws(() => loadConfig({ DATABASE_URL: 'postgres://x', SESSION_SECRET: 'x'.repeat(40), ADMIN_EMAIL: 'a@b.co' }), /both/);
+  // ADMIN_EMAIL alone (ADMIN_PASSWORD removed later) must never stop the site starting.
+  const partial = loadConfig({ DATABASE_URL: 'postgres://x', SESSION_SECRET: 'x'.repeat(40), ADMIN_EMAIL: 'a@b.co' });
+  assert.equal(partial.bootstrapAdmin, null);
+  assert.equal(partial.bootstrapPartial, true);
   const ok = loadConfig({ NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SESSION_SECRET: 'x'.repeat(40) });
   assert.equal(ok.isProd, true);
 });
@@ -73,4 +77,16 @@ test('config fails clearly on missing or weak values', () => {
 test('view helpers escape before formatting', () => {
   assert.equal(h.emphasiseLast('Some <b>days'), 'Some <em>&lt;b&gt;days</em>');
   assert.equal(h.boldPhrase('Read <Grace>', '<Grace>'), 'Read <strong>&lt;Grace&gt;</strong>');
+});
+
+test('store links must match the chosen store', () => {
+  assert.ok(validateStoreUrl('amazon_kindle', 'https://www.amazon.com/dp/B0ABCDEFGH').value);
+  assert.ok(validateStoreUrl('amazon_kindle', 'https://www.amazon.co.za/dp/B0ABCDEFGH').value);
+  assert.match(validateStoreUrl('amazon_kindle', 'https://payhip.com/b/qYOXC').error, /look like a link to Amazon Kindle/);
+  assert.ok(validateStoreUrl('amazon_kindle', 'https://amazon.com.evil.example/dp/x').error, 'look-alike hosts rejected');
+  assert.ok(validateStoreUrl('apple_books', 'https://books.apple.com/za/book/x/id123').value);
+  assert.ok(validateStoreUrl('kobo', 'http://www.kobo.com/za/en/ebook/x').error, 'https only');
+  assert.ok(validateStoreUrl('custom', 'https://my-bookshop.co.za/grace').value);
+  assert.ok(validateStoreUrl('custom', 'javascript:alert(1)').error);
+  assert.ok(validateStoreUrl('nope', 'https://x.example').error);
 });

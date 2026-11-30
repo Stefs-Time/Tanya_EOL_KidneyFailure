@@ -29,7 +29,7 @@
         <div class="empty-state mx-auto measure-wide">
           <h2 class="h4">Her first posts are on their way</h2>
           <p class="text-soft">In the meantime, her full story is in <cite><%= settings.book_title %></cite>.</p>
-          <a class="btn btn-grace" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Get the book</a>
+          <a class="btn btn-grace" <%- h.buyAttrs(buy) %>>Get the book</a>
         </div>
         <% } %>
       </div>

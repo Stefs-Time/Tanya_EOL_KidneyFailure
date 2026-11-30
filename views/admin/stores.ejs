@@ -1,0 +1,40 @@
+<%- include('partials/top', { pageTitle: 'Where to buy' }) %>
+<% const live = stores.filter((s) => s.enabled); %>
+      <h1 class="admin-title">Where to buy</h1>
+      <p class="text-soft measure-wide">The stores visitors can choose from. With one store switched on, every Buy button goes straight to it. With more than one, visitors see a <a href="/buy" target="_blank" rel="noopener">Choose where to buy</a> page and the list in the book section.</p>
+
+      <% if (!live.length) { %>
+      <div class="alert alert-warning" role="status">No store is switched on, so visitors currently can’t buy the book. Switch one on or add one below.</div>
+      <% } %>
+
+      <% if (stores.length) { %>
+      <div class="admin-card p-0 mb-4">
+        <ul class="post-rows">
+          <% stores.forEach((st, i) => { %>
+          <li>
+            <div class="d-flex flex-column gap-1 flex-shrink-0" aria-label="Change order">
+              <form method="post" action="/admin/stores/<%= st.id %>/move"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="up"><button class="btn btn-sm btn-light py-0" <%= i === 0 ? 'disabled' : '' %> aria-label="Move <%= st.label %> up">▲</button></form>
+              <form method="post" action="/admin/stores/<%= st.id %>/move"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="direction" value="down"><button class="btn btn-sm btn-light py-0" <%= i === stores.length - 1 ? 'disabled' : '' %> aria-label="Move <%= st.label %> down">▼</button></form>
+            </div>
+            <div class="flex-grow-1 min-w-0">
+              <a class="post-row-title" href="/admin/stores/<%= st.id %>/edit"><%= st.label %></a>
+              <% if (st.enabled) { %><span class="badge text-bg-success ms-1">On website</span><% } else { %><span class="badge text-bg-secondary ms-1">Hidden</span><% } %>
+              <div class="small text-soft text-break"><%= st.storeName %><%= st.format ? ' · ' + st.format : '' %> · <a href="<%= st.url %>" target="_blank" rel="noopener">test the link ↗</a></div>
+            </div>
+            <a class="btn btn-sm btn-grace flex-shrink-0" href="/admin/stores/<%= st.id %>/edit">Edit</a>
+          </li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+
+      <section class="admin-card" aria-labelledby="add-store">
+        <h2 class="admin-card-title" id="add-store">Add a store</h2>
+        <p class="small text-soft">Pick where the book is (or will be) sold. You’ll get step-by-step help finding the link to paste.</p>
+        <div class="store-catalog">
+          <% for (const c of catalog) { %>
+          <a class="store-btn" href="/admin/stores/new?store=<%= c.key %>"><strong><%= c.name %></strong><span><%= c.format || 'Any website' %></span></a>
+          <% } %>
+        </div>
+      </section>
+<%- include('partials/bottom') %>

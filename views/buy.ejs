@@ -1,0 +1,49 @@
+<%- include('partials/head', { title: 'Where to buy', description: 'Choose where to buy ' + settings.book_title + ' by ' + settings.author_name + '.' }) %>
+<%- include('partials/nav') %>
+
+  <main id="main">
+    <header class="page-header">
+      <div class="container">
+        <div class="row align-items-center g-4 g-lg-5">
+          <div class="col-md-8">
+            <span class="eyebrow">Where to buy</span>
+            <h1><%= settings.book_title %></h1>
+            <p class="lede mb-0">Choose the store that suits you. Every copy supports <%= settings.author_name.split(' ')[0] %> and her family.</p>
+          </div>
+          <div class="col-md-4 d-none d-md-block text-center">
+            <img class="buy-cover" src="/images/book-cover.jpg" width="900" height="1391" alt="Cover of <%= settings.book_title %>">
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="section-tight">
+      <div class="container">
+        <% if (stores.length) { %>
+        <ul class="store-list">
+          <% for (const st of stores) { %>
+          <li>
+            <a class="store-card" href="<%= st.url %>" rel="noopener" target="_blank" data-track="buy" data-store="<%= st.store %>">
+              <span class="store-card-text">
+                <strong><%= st.label %></strong>
+                <% if (st.format) { %><span class="store-format"><%= st.format %></span><% } %>
+                <% if (st.note) { %><span class="store-note"><%= st.note %></span><% } %>
+              </span>
+              <span class="store-go" aria-hidden="true">Go to store ↗</span>
+              <span class="visually-hidden"> (opens in a new tab)</span>
+            </a>
+          </li>
+          <% } %>
+        </ul>
+        <p class="small text-soft mt-4 mb-0 mx-auto store-footnote">Prices may differ between stores. Payment is handled securely by each store; this website never sees your card details.</p>
+        <% } else { %>
+        <div class="empty-state mx-auto measure-wide">
+          <h2 class="h4">The book isn’t available to buy right now</h2>
+          <p class="text-soft mb-0">Please check back soon.</p>
+        </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+
+<%- include('partials/footer') %>

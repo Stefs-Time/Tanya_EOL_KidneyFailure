@@ -210,7 +210,7 @@ test('settings: invalid values are rejected, valid ones update the site', async 
   for (const m of page.text.matchAll(/<textarea class="form-control[^"]*" id="s-(\w+)"[^>]*>([^<]*)<\/textarea>/g)) form[m[1]] = m[2].replace(/&amp;/g, '&').replace(/&#39;/g, "'");
   for (const m of page.text.matchAll(/id="s-(\w+)" name="\w+" checked/g)) form[m[1]] = 'on';
 
-  const bad = await c.request('/admin/settings', { method: 'POST', form: { ...form, book_buy_url: 'javascript:alert(1)' } });
+  const bad = await c.request('/admin/settings', { method: 'POST', form: { ...form, facebook_url: 'javascript:alert(1)' } });
   assert.equal(bad.status, 422);
   const good = await c.request('/admin/settings', { method: 'POST', form: { ...form, book_price: 'R199', campaign_enabled: '' } });
   assert.equal(good.status, 302);
@@ -238,6 +238,63 @@ test('users: add with a one-time password; cannot remove yourself', async () => 
   assert.equal((await c.request(`/admin/users/${me}/delete`, { method: 'POST', form: { _csrf: csrf } })).status, 400);
 });
 
+
+// ---------- Where to buy ----------
+
+test('the old Buy link setting became the first store; one store links straight to it', async () => {
+  const rows = (await t.pool.query('SELECT store, url, enabled FROM store_links')).rows;
+  assert.deepEqual(rows, [{ store: 'payhip', url: 'https://payhip.com/b/qYOXC', enabled: true }]);
+  t.app.ctx.repos.stores.invalidate();
+  const home = await (await get('/')).text();
+  assert.match(home, /href="https:\/\/payhip\.com\/b\/qYOXC" rel="noopener" target="_blank" data-track="buy" data-store="payhip"/);
+});
+
+test('adding stores: wrong-store links rejected, then visitors choose on /buy', async () => {
+  const c = await loggedIn();
+  const csrf = await c.csrf('/admin/stores');
+  const form = { _csrf: csrf, store: 'amazon_kindle', url: 'https://payhip.com/b/qYOXC', label: '', note: '', enabled: 'on' };
+  const wrong = await c.request('/admin/stores', { method: 'POST', form });
+  assert.equal(wrong.status, 422);
+  assert.match(wrong.text, /look like a link to Amazon Kindle/);
+  const help = await c.request('/admin/stores/new?store=amazon_kindle');
+  assert.match(help.text, /KDP Select/);
+
+  const ok = await c.request('/admin/stores', { method: 'POST', form: { ...form, url: 'https://www.amazon.com/dp/B0ABCDEFGH' } });
+  assert.equal(ok.status, 302);
+
+  const home = await (await get('/')).text();
+  assert.match(home, /class="store-btn" href="https:\/\/www\.amazon\.com\/dp\/B0ABCDEFGH"[^>]*data-store="amazon_kindle"/);
+  assert.match(home, /class="btn btn-grace btn-lg" href="\/buy"/, 'Buy buttons now open the chooser');
+  const buy = await (await get('/buy')).text();
+  assert.ok(buy.indexOf('Payhip') < buy.indexOf('Amazon Kindle'), 'store order respected');
+
+  // Move Amazon to the top.
+  const amazonId = (await t.pool.query(`SELECT id FROM store_links WHERE store = 'amazon_kindle'`)).rows[0].id;
+  await c.request(`/admin/stores/${amazonId}/move`, { method: 'POST', form: { _csrf: csrf, direction: 'up' } });
+  const buy2 = await (await get('/buy')).text();
+  assert.ok(buy2.indexOf('Amazon Kindle') < buy2.indexOf('Payhip'));
+});
+
+test('hiding every store shows a clear message instead of broken links', async () => {
+  await t.pool.query('UPDATE store_links SET enabled = false');
+  t.app.ctx.repos.stores.invalidate();
+  const buy = await (await get('/buy')).text();
+  assert.match(buy, /isn’t available to buy right now/);
+  await t.pool.query('UPDATE store_links SET enabled = true');
+  t.app.ctx.repos.stores.invalidate();
+});
+
+test('buy clicks are recorded per store', async () => {
+  await fetch(`${t.base}/api/events`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'user-agent': BROWSER_UA },
+    body: JSON.stringify({ type: 'buy_click', path: '/buy', target: 'amazon_kindle' }),
+  });
+  const s = await t.app.ctx.analytics.summary(30);
+  assert.ok(s.buyByStore.some((r) => r.store === 'amazon_kindle' && r.clicks >= 1));
+});
+
+// Runs last: it uses up the login allowance for this IP.
 test('login is rate limited', async () => {
   const c = client(t.base);
   const csrf = await c.csrf();

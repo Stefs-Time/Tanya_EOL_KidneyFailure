@@ -11,6 +11,7 @@ const { createAnalytics } = require('./analytics');
 const { createPostsRepo } = require('./repos/posts');
 const { createMediaRepo } = require('./repos/media');
 const { createUsersRepo } = require('./repos/users');
+const { createStoresRepo } = require('./repos/stores');
 const viewHelpers = require('./views/helpers');
 const publicRoutes = require('./routes/public');
 const apiRoutes = require('./routes/api');
@@ -31,6 +32,7 @@ function createApp({ config, pool }) {
     posts: createPostsRepo(pool),
     media: createMediaRepo(pool),
     users: createUsersRepo(pool),
+    stores: createStoresRepo(pool),
   };
   const analytics = createAnalytics(pool, { getSettings: () => settings.getAll() });
   const ctx = { config, pool, settings, repos, analytics };
@@ -106,6 +108,14 @@ function createApp({ config, pool }) {
   app.use(async (req, res, next) => {
     try {
       res.locals.settings = await settings.getAll();
+      // "Buy" buttons: straight to the store when there is only one,
+      // otherwise to the "Choose where to buy" page.
+      const stores = await repos.stores.enabled();
+      res.locals.stores = stores;
+      res.locals.buy =
+        stores.length === 1
+          ? { href: stores[0].url, external: true, store: stores[0].store }
+          : { href: '/buy', external: false, store: null };
       res.locals.h = viewHelpers;
       res.locals.currentPath = req.path;
       res.locals.isAdmin = Boolean(req.session?.adminId);

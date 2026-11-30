@@ -21,7 +21,7 @@
           <% if (settings.campaign_enabled) { %>
           <li class="nav-item ms-lg-2 mt-2 mt-lg-0"><a class="btn btn-grace btn-sm px-3" href="/#support">Support <%= settings.author_name.split(' ')[0] %></a></li>
           <% } else { %>
-          <li class="nav-item ms-lg-2 mt-2 mt-lg-0"><a class="btn btn-grace btn-sm px-3" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Buy the book</a></li>
+          <li class="nav-item ms-lg-2 mt-2 mt-lg-0"><a class="btn btn-grace btn-sm px-3" <%- h.buyAttrs(buy) %>>Buy the book</a></li>
           <% } %>
         </ul>
       </div>

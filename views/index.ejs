@@ -11,9 +11,9 @@
             <h1><%- h.emphasiseLast(settings.hero_heading) %></h1>
             <p class="lede"><%- h.boldPhrase(settings.hero_lede, settings.book_title) %></p>
             <div class="d-flex flex-wrap gap-3 mt-4 cta-row">
-              <a class="btn btn-grace btn-lg" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">
+              <a class="btn btn-grace btn-lg" <%- h.buyAttrs(buy) %>>
                 <svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
-                Buy the book · <%= settings.book_price %><span class="visually-hidden"> (opens Payhip in a new tab)</span>
+                Buy the book · <%= settings.book_price %><%- buy.external ? '<span class="visually-hidden"> (opens in a new tab)</span>' : '' %>
               </a>
               <a class="btn btn-outline-grace btn-lg" href="#excerpt">Read the first pages</a>
             </div>
@@ -138,10 +138,22 @@
               <div><dt>Format</dt><dd><%= settings.book_format %></dd></div>
               <div><dt>Length</dt><dd><%= settings.book_length %></dd></div>
             </dl>
-            <a class="btn btn-grace btn-lg" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">
-              Buy <%= settings.book_title %><span class="visually-hidden"> (opens Payhip in a new tab)</span>
+            <% if (stores.length > 1) { %>
+            <p class="fw-semibold mb-2">Choose where to buy:</p>
+            <div class="store-buttons">
+              <% for (const st of stores) { %>
+              <a class="store-btn" href="<%= st.url %>" rel="noopener" target="_blank" data-track="buy" data-store="<%= st.store %>">
+                <strong><%= st.label %></strong><% if (st.format) { %><span><%= st.format %></span><% } %>
+                <span class="visually-hidden"> (opens in a new tab)</span>
+              </a>
+              <% } %>
+            </div>
+            <% } else { %>
+            <a class="btn btn-grace btn-lg" <%- h.buyAttrs(buy) %>>
+              Buy <%= settings.book_title %><%- buy.external ? '<span class="visually-hidden"> (opens in a new tab)</span>' : '' %>
             </a>
-            <p class="small text-soft mt-3 mb-0">Secure payment by card or PayPal through Payhip. Your download link is emailed to you straight after purchase. The PDF reads beautifully on phones, tablets and computers, and the EPUB works with Kindle, Apple Books, Google Play Books and Kobo.</p>
+            <% if (stores[0] && stores[0].note) { %><p class="small text-soft mt-3 mb-0"><%= stores[0].note %></p><% } %>
+            <% } %>
           </div>
         </div>
       </div>
@@ -171,7 +183,7 @@
           </div>
           <div class="excerpt-more">
             <p class="mb-3">That’s the first page. There are more than 200 to go.</p>
-            <a class="btn btn-grace btn-lg" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Keep reading · <%= settings.book_price %><span class="visually-hidden"> (opens Payhip in a new tab)</span></a>
+            <a class="btn btn-grace btn-lg" <%- h.buyAttrs(buy) %>>Keep reading · <%= settings.book_price %><%- buy.external ? '<span class="visually-hidden"> (opens in a new tab)</span>' : '' %></a>
           </div>
         </article>
       </div>
@@ -239,7 +251,7 @@
                 <li>Believers whose faith has wobbled, and who are still holding on</li>
                 <li>Anyone who needs permission to laugh in the middle of the hard bits</li>
               </ul>
-              <a class="btn btn-grace w-100 mt-2" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Get your copy · <%= settings.book_price %><span class="visually-hidden"> (opens Payhip in a new tab)</span></a>
+              <a class="btn btn-grace w-100 mt-2" <%- h.buyAttrs(buy) %>>Get your copy · <%= settings.book_price %><%- buy.external ? '<span class="visually-hidden"> (opens in a new tab)</span>' : '' %></a>
             </div>
           </div>
         </div>
@@ -279,7 +291,7 @@
                 </li>
                 <li>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/></svg>
-                  <div><strong>Buy the book</strong><span><a class="link-light" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy"><%= settings.book_title %></a> goes directly to Tanya.</span></div>
+                  <div><strong>Buy the book</strong><span><a class="link-light" <%- h.buyAttrs(buy) %>><%= settings.book_title %></a> goes directly to Tanya.</span></div>
                 </li>
                 <li>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>

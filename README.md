@@ -81,7 +81,7 @@ Copy `.env.example` to `.env` for local development.
 | `DATABASE_URL` | Yes | Postgres connection string. On Railway: reference `${{Postgres.DATABASE_URL}}`. Add `?sslmode=require` only if your database requires SSL (e.g. connecting over the public internet). |
 | `SESSION_SECRET` | Yes | At least 32 characters; use 48+ random characters. Changing it logs everyone out. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `NODE_ENV` | Yes on Railway | `production`: secure cookies, HTTPS upgrade, caching. |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | First deploy only | Creates the first back-office account **only when there are no accounts yet**. The password must be 12+ characters; the owner is forced to change it at first login. Remove `ADMIN_PASSWORD` afterwards. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Recommended | Create the first back-office account **only when the database has no accounts**; otherwise ignored. The password must be 12+ characters, and the owner is forced to change it at first login, after which this value no longer logs anyone in. Safe to leave set permanently; if the database is ever restored empty, it recreates a login. Either can be removed without affecting startup. |
 | `PORT` | No | Railway sets it. Defaults to 3000. |
 | `HOST` | No | Defaults to `0.0.0.0`. |
 | `PG_POOL_MAX` | No | Database connections per instance. Default 10. |
@@ -138,7 +138,7 @@ npm run admin:create    # create another account
 4. **Health check.** Service → Settings → Deploy → Healthcheck Path: `/healthz`. It returns 200 only when the database is reachable.
 5. **Domain.** Service → Settings → Networking → Generate Domain (or add a custom domain and copy the DNS record into your registrar).
 6. **Deploy.** Railway builds with Railpack (`npm ci`, then `npm start`). Node 22 is taken from `engines` in `package.json`. Migrations run at startup, guarded by a Postgres advisory lock so overlapping deploys can't run them twice.
-7. **First login.** Open `https://<your-domain>/admin`, log in with `ADMIN_EMAIL`/`ADMIN_PASSWORD`, choose a new password, then **delete `ADMIN_PASSWORD`** from Railway.
+7. **First login.** Open `https://<your-domain>/admin`, log in with `ADMIN_EMAIL`/`ADMIN_PASSWORD` and choose a new password. Leave both variables in Railway; they are ignored while any account exists.
 8. **Finish in the back office:** Settings → Website → Website address, then the Launch guide.
 9. **Backups:** Postgres service → Backups → enable scheduled backups. All posts, photos, settings and statistics live in this one database.
 

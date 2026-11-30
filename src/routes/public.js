@@ -32,6 +32,7 @@ module.exports = function publicRoutes({ repos }) {
 
   router.get('/kidney-failure', (req, res) => res.render('kidney-failure'));
   router.get('/privacy', (req, res) => res.render('privacy'));
+  router.get('/buy', (req, res) => res.render('buy'));
 
   router.get('/journal', async (req, res) => {
     const perPage = res.locals.settings.journal_per_page;
@@ -103,6 +104,7 @@ ${items}
       { loc: `${origin}/` },
       { loc: `${origin}/journal` },
       { loc: `${origin}/kidney-failure` },
+      { loc: `${origin}/buy` },
       ...posts.map((p) => ({ loc: `${origin}/journal/${p.slug}`, lastmod: new Date(p.updated_at).toISOString() })),
     ];
     res.type('application/xml').send(

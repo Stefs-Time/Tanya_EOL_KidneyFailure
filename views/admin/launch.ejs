@@ -48,7 +48,7 @@
               <tr><td><code>DATABASE_URL</code></td><td>Where the database is.</td><td>Reference the Postgres service: <code>${{Postgres.DATABASE_URL}}</code></td></tr>
               <tr><td><code>SESSION_SECRET</code></td><td>Keeps back-office logins secure.</td><td>A long random value (48+ characters). Generate one; never share it.</td></tr>
               <tr><td><code>NODE_ENV</code></td><td>Turns on production security.</td><td><code>production</code></td></tr>
-              <tr><td><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>Create the very first back-office account on an empty database.</td><td>Your email and a temporary password (12+ characters). Delete <code>ADMIN_PASSWORD</code> after the first login.</td></tr>
+              <tr><td><code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code></td><td>Create the very first back-office account on an empty database.</td><td>Your email and a temporary password (12+ characters). Leave them in place: they are only used when the database has no accounts at all, and the temporary password stops working once it has been changed at first login.</td></tr>
               <tr><td><code>PORT</code></td><td>Network port.</td><td>Set by Railway automatically. Don’t add it.</td></tr>
             </tbody>
           </table>

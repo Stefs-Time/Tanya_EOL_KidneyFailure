@@ -11,8 +11,9 @@ async function bootstrapFirstAdmin(app, config) {
   if ((await users.count()) > 0) return;
   if (!config.bootstrapAdmin) {
     console.warn(
-      'No back-office account exists yet. Set ADMIN_EMAIL and ADMIN_PASSWORD in Railway and redeploy, ' +
-        'or run: npm run admin:create',
+      config.bootstrapPartial
+        ? 'No back-office account exists yet, and only one of ADMIN_EMAIL / ADMIN_PASSWORD is set. Set both to create the first account.'
+        : 'No back-office account exists yet. Set ADMIN_EMAIL and ADMIN_PASSWORD in Railway and redeploy, or run: npm run admin:create',
     );
     return;
   }

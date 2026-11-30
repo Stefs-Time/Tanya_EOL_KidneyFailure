@@ -34,7 +34,7 @@
             <div>
               <p class="eyebrow mb-1">From the book · <%= post.book_reference %></p>
               <p class="book-callout-text"><%= settings.journal_book_callout %></p>
-              <a class="btn btn-grace" href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Read the full story · <%= settings.book_price %></a>
+              <a class="btn btn-grace" <%- h.buyAttrs(buy) %>>Read the full story · <%= settings.book_price %></a>
             </div>
           </aside>
           <% } %>

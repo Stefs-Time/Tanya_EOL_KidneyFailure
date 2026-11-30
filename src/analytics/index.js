@@ -134,7 +134,7 @@ function createAnalytics(pool, { getSettings }) {
     /** Everything the dashboard needs for the last `days` days. */
     async summary(days) {
       const since = `now() - make_interval(days => $1)`;
-      const [totals, events, daily, pages, sources, posts, devices] = await Promise.all([
+      const [totals, events, daily, pages, sources, posts, devices, buyByStore] = await Promise.all([
         pool.query(
           `SELECT count(*)::int AS views, count(DISTINCT visitor_hash)::int AS visitors
            FROM page_views WHERE occurred_at >= ${since}`,
@@ -183,6 +183,12 @@ function createAnalytics(pool, { getSettings }) {
            WHERE occurred_at >= ${since} GROUP BY device ORDER BY views DESC`,
           [days],
         ),
+        pool.query(
+          `SELECT coalesce(target, 'unknown') AS store, count(*)::int AS clicks FROM analytics_events
+           WHERE type = 'buy_click' AND occurred_at >= ${since}
+           GROUP BY 1 ORDER BY clicks DESC LIMIT 12`,
+          [days],
+        ),
       ]);
       const ev = Object.fromEntries(events.rows.map((r) => [r.type, r.n]));
       return {
@@ -197,6 +203,7 @@ function createAnalytics(pool, { getSettings }) {
         sources: sources.rows,
         posts: posts.rows,
         devices: devices.rows,
+        buyByStore: buyByStore.rows,
       };
     },
   };

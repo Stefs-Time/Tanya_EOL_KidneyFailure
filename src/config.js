@@ -33,11 +33,10 @@ function loadConfig(env = process.env) {
     throw new Error('SESSION_SECRET must be at least 32 characters. Generate one with: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'base64url\'))"');
   }
 
+  // Optional. Used only to create the first account when the database has
+  // none; safe to leave set permanently (ignored once any account exists).
   const adminEmail = env.ADMIN_EMAIL?.trim() || null;
   const adminPassword = env.ADMIN_PASSWORD || null;
-  if ((adminEmail && !adminPassword) || (!adminEmail && adminPassword)) {
-    throw new Error('Set both ADMIN_EMAIL and ADMIN_PASSWORD (used once to create the first admin), or neither.');
-  }
 
   return Object.freeze({
     nodeEnv,
@@ -47,7 +46,8 @@ function loadConfig(env = process.env) {
     host: env.HOST || '0.0.0.0',
     databaseUrl,
     sessionSecret,
-    bootstrapAdmin: adminEmail ? Object.freeze({ email: adminEmail, password: adminPassword }) : null,
+    bootstrapAdmin: adminEmail && adminPassword ? Object.freeze({ email: adminEmail, password: adminPassword }) : null,
+    bootstrapPartial: Boolean(adminEmail) !== Boolean(adminPassword),
   });
 }
 

@@ -42,7 +42,7 @@
   const TRACK_TYPES = { buy: 'buy_click', donate: 'donate_click', outbound: 'outbound_click' };
   document.addEventListener('click', (e) => {
     const link = e.target.closest && e.target.closest('a[data-track]');
-    if (link && TRACK_TYPES[link.dataset.track]) send({ type: TRACK_TYPES[link.dataset.track], target: link.href });
+    if (link && TRACK_TYPES[link.dataset.track]) send({ type: TRACK_TYPES[link.dataset.track], target: link.dataset.store || link.href });
   });
 
   // A post counts as "read" once the reader reaches the end after 15+ seconds.

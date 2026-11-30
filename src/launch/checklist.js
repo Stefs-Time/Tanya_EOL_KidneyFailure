@@ -24,7 +24,6 @@ const SECTIONS = [
       { key: 'healthcheck', kind: 'manual', who: 'Developer', title: 'Health check configured', how: 'In Railway → the website service → Settings → Deploy, set the Healthcheck Path to /healthz. Railway then only switches to a new version once it is working.' },
       { key: 'backups', kind: 'manual', who: 'Developer', title: 'Database backups turned on', how: 'In Railway → the Postgres service → Backups, enable scheduled backups. All journal posts, photos and settings live in this database.' },
       { key: 'domain', kind: 'manual', who: 'Developer', title: 'Own domain connected (optional)', how: 'In Railway → Settings → Networking → Custom Domain, add the domain and copy the DNS record Railway shows into your domain registrar. Then set the Website address in Settings.' },
-      { key: 'remove_bootstrap', kind: 'manual', who: 'Developer', title: 'Removed the first-login password from Railway', how: 'After the first admin has logged in and changed their password, delete the ADMIN_PASSWORD variable in Railway. It is only needed once.' },
     ],
   },
   {
@@ -42,7 +41,7 @@ const SECTIONS = [
     intro: 'Check these in Settings. They control the links, prices and text across the site.',
     items: [
       { key: 'site_url', kind: 'auto', who: 'Owner', title: 'Website address set', how: 'In Settings → Website, enter the public address (for example https://www.yourname.co.za). Link previews on Facebook and WhatsApp need it.' },
-      { key: 'buy_link', kind: 'auto', who: 'Owner', title: 'Buy link set', how: 'In Settings → The book, the Buy link should be the Payhip product page.' },
+      { key: 'buy_link', kind: 'auto', who: 'Owner', title: 'At least one store listed', how: 'Open Where to buy and make sure at least one store is switched on. Add Amazon Kindle, Apple Books and others there once the book is live on them; each store explains where to find its link.' },
       { key: 'contact_email', kind: 'auto', who: 'Owner', title: 'Contact email added', how: 'In Settings → Contact & social, add the email address readers can use. It also appears in the privacy notice.' },
     ],
   },
@@ -83,9 +82,10 @@ const MANUAL_KEYS = new Set(ITEMS.filter((i) => i.kind === 'manual').map((i) => 
 
 /** Computes the automatic checks. */
 async function autoStatus({ req, config, settings, pool }) {
-  const [{ rows: users }, { rows: posts }] = await Promise.all([
+  const [{ rows: users }, { rows: posts }, { rows: stores }] = await Promise.all([
     pool.query('SELECT count(*)::int AS n, bool_or(must_change_password) AS pending FROM admin_users'),
     pool.query(`SELECT count(*)::int AS n FROM posts WHERE status = 'published'`),
+    pool.query('SELECT count(*)::int AS n FROM store_links WHERE enabled'),
   ]);
   return {
     database: true,
@@ -94,7 +94,7 @@ async function autoStatus({ req, config, settings, pool }) {
     password_changed: users[0].pending === false,
     second_admin: users[0].n >= 2,
     site_url: Boolean(settings.site_url),
-    buy_link: Boolean(settings.book_buy_url),
+    buy_link: stores[0].n > 0,
     contact_email: Boolean(settings.contact_email),
     published_post: posts[0].n > 0,
   };

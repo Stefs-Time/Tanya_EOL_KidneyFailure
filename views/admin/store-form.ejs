@@ -1,0 +1,52 @@
+<%- include('partials/top', { pageTitle: isNew ? 'Add ' + def.name : 'Edit ' + link.label }) %>
+<% const err = (k) => errors[k] ? `<div class="invalid-feedback d-block">${h.escapeHtml(errors[k])}</div>` : ''; const cls = (k) => errors[k] ? ' is-invalid' : ''; %>
+      <a class="small" href="/admin/stores">← Where to buy</a>
+      <h1 class="admin-title"><%= isNew ? 'Add ' + def.name : 'Edit ' + link.label %></h1>
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <% if (Object.keys(errors).length) { %><div class="alert alert-danger" role="alert">Please fix the highlighted fields. Nothing has been saved yet.</div><% } %>
+          <form method="post" action="<%= isNew ? '/admin/stores' : '/admin/stores/' + link.id %>" class="admin-card" data-unsaved-warning novalidate>
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="store" value="<%= def.key %>">
+            <div class="mb-3">
+              <label class="form-label" for="url">Link to the book on <%= def.key === 'custom' ? 'the store' : def.name %></label>
+              <input class="form-control<%= cls('url') %>" id="url" name="url" type="url" value="<%= link.url %>" placeholder="<%= def.example %>" maxlength="500" required aria-describedby="url-help">
+              <%- err('url') %>
+              <div class="form-text" id="url-help">It should look like <code><%= def.example %></code>. After saving, use “test the link” to check it opens the book.</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="label">Name shown to visitors</label>
+              <input class="form-control<%= cls('label') %>" id="label" name="label" value="<%= link.label %>" maxlength="60" required>
+              <%- err('label') %>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="note">Short note for visitors (optional)</label>
+              <input class="form-control<%= cls('note') %>" id="note" name="note" value="<%= link.note %>" maxlength="200" placeholder="e.g. Read on a Kindle or the free Kindle app.">
+              <%- err('note') %>
+            </div>
+            <div class="form-check form-switch mb-4">
+              <input class="form-check-input" type="checkbox" role="switch" id="enabled" name="enabled"<%= link.enabled ? ' checked' : '' %>>
+              <label class="form-check-label" for="enabled">Show on the website</label>
+            </div>
+            <button class="btn btn-grace"><%= isNew ? 'Add store' : 'Save' %></button>
+          </form>
+          <% if (!isNew) { %>
+          <form method="post" action="/admin/stores/<%= link.id %>/delete" class="mt-3" data-confirm="Remove <%= link.label %> from the website?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-outline-danger btn-sm">Remove this store</button>
+          </form>
+          <% } %>
+        </div>
+        <div class="col-lg-5">
+          <aside class="admin-card help-card" aria-labelledby="help-title">
+            <h2 class="admin-card-title" id="help-title">How to find the link</h2>
+            <ol class="small mb-0">
+              <% for (const step of def.help) { %><li><%= step %></li><% } %>
+            </ol>
+            <% if (def.warning) { %>
+            <div class="alert alert-warning small mt-3 mb-0" role="note"><strong>Important:</strong> <%= def.warning %></div>
+            <% } %>
+          </aside>
+        </div>
+      </div>
+<%- include('partials/bottom') %>

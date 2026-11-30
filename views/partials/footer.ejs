@@ -18,7 +18,7 @@
         <div class="col-6 col-lg-3">
           <h3>Connect</h3>
           <ul>
-            <li><a href="<%= settings.book_buy_url %>" rel="noopener" target="_blank" data-track="buy">Buy the book</a></li>
+            <li><a <%- h.buyAttrs(buy) %>>Buy the book</a></li>
             <% if (settings.campaign_enabled && settings.campaign_url) { %><li><a href="<%= settings.campaign_url %>" rel="noopener" target="_blank" data-track="donate"><%= settings.campaign_name %> campaign</a></li><% } %>
             <% if (settings.facebook_url) { %><li><a href="<%= settings.facebook_url %>" rel="noopener" target="_blank" data-track="outbound">Facebook</a></li><% } %>
             <% if (settings.instagram_url) { %><li><a href="<%= settings.instagram_url %>" rel="noopener" target="_blank" data-track="outbound">Instagram</a></li><% } %>

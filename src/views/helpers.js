@@ -39,4 +39,10 @@ function host(url) {
   }
 }
 
-module.exports = { escapeHtml, emphasiseLast, boldPhrase, formatDate, formatDateTime, isoDate, number, host };
+/** Attributes for any "Buy" link, given res.locals.buy. */
+function buyAttrs(buy) {
+  if (!buy.external) return `href="${escapeHtml(buy.href)}"`;
+  return `href="${escapeHtml(buy.href)}" rel="noopener" target="_blank" data-track="buy" data-store="${escapeHtml(buy.store)}"`;
+}
+
+module.exports = { buyAttrs, escapeHtml, emphasiseLast, boldPhrase, formatDate, formatDateTime, isoDate, number, host };
