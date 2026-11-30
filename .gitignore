@@ -4,3 +4,9 @@ node_modules/
 !.env.example
 npm-debug.log*
 .DS_Store
+
+# The book itself must never be committed: this repository is public.
+book/private/
+*.docx
+*.pdf
+*.epub

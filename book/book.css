@@ -1,0 +1,108 @@
+/* Print stylesheet for the PDF edition (A5). Rendered by Chromium via Playwright. */
+:root {
+  --ink: #2b2230;
+  --plum: #4a3552;
+  --rose: #9a4855;
+  --peach: #d98f5f;
+  --muted: #6b5d70;
+}
+
+@page {
+  size: A5;
+  margin: 19mm 17mm 21mm 17mm;
+  @bottom-center {
+    content: counter(page);
+    font-family: 'Fraunces', serif;
+    font-size: 8.5pt;
+    color: #8a7c8f;
+  }
+}
+@page cover { margin: 0; @bottom-center { content: none; } }
+@page front { @bottom-center { content: none; } }
+
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  margin: 0;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 10.6pt;
+  line-height: 1.52;
+  color: var(--ink);
+  font-variant-numeric: oldstyle-nums;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- Cover ---------- */
+.cover { page: cover; break-after: page; width: 148mm; height: 210mm; overflow: hidden; }
+.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Front matter ---------- */
+.front { page: front; break-after: page; }
+
+.title-page {
+  height: 170mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.tp-kicker { font-family: 'Fraunces', serif; text-transform: uppercase; letter-spacing: 0.32em; font-size: 8pt; color: var(--rose); margin: 0 0 6mm; }
+.tp-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 400; font-size: 30pt; line-height: 1.05; color: var(--plum); margin: 0; }
+.tp-tagline { font-family: 'Caveat', cursive; font-size: 17pt; color: var(--rose); margin: 2mm 0 0; }
+.tp-author { margin: 26mm 0 0; font-family: 'Fraunces', serif; text-transform: uppercase; letter-spacing: 0.28em; font-size: 10pt; color: var(--plum); }
+
+.ornament { color: var(--peach); font-size: 11pt; letter-spacing: 0.6em; margin: 6mm 0 4mm; text-align: center; }
+
+.copyright-page { height: 170mm; display: flex; align-items: flex-end; }
+.copyright-page p { font-size: 7.8pt; line-height: 1.5; color: var(--muted); margin: 0 0 2.6mm; }
+.copyright-page strong { color: var(--plum); font-weight: 600; }
+
+/* ---------- Contents ---------- */
+.toc-heading { font-family: 'Fraunces', serif; font-weight: 400; font-style: italic; font-size: 20pt; color: var(--plum); margin: 6mm 0 8mm; text-align: center; }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { margin: 0 0 2.1mm; font-size: 9.6pt; line-height: 1.3; }
+.toc a { display: flex; align-items: baseline; gap: 2mm; color: inherit; text-decoration: none; }
+.toc-num { flex: none; width: 6mm; font-family: 'Fraunces', serif; color: var(--rose); font-variant-numeric: lining-nums; }
+.toc-title { flex: 0 1 auto; }
+.toc-dots { flex: 1 1 auto; border-bottom: 0.6pt dotted #b9adbd; transform: translateY(-1mm); min-width: 6mm; }
+.toc-page { flex: none; font-family: 'Fraunces', serif; color: var(--muted); font-variant-numeric: lining-nums; }
+
+/* ---------- Chapters ---------- */
+.chapter { break-before: page; }
+.ch-head { text-align: center; padding-top: 18mm; margin-bottom: 8mm; break-after: avoid; }
+.ch-title { margin: 0; font-weight: 400; }
+.ch-label { display: block; font-family: 'Fraunces', serif; text-transform: uppercase; letter-spacing: 0.3em; font-size: 8pt; color: var(--rose); margin-bottom: 4mm; }
+.ch-name { display: block; font-family: 'Fraunces', serif; font-style: italic; font-size: 19pt; line-height: 1.18; color: var(--plum); padding: 0 4mm; }
+.ch-title:not(:has(.ch-name)) .ch-label { font-size: 11pt; }
+
+.ch-body p {
+  margin: 0;
+  text-indent: 1.3em;
+  text-align: justify;
+  hyphens: auto;
+  orphans: 2;
+  widows: 2;
+}
+.ch-body p:first-child { text-indent: 0; }
+.ch-body p:first-child::first-line {
+  font-variant-caps: small-caps;
+  letter-spacing: 0.04em;
+  color: var(--plum);
+}
+.ch-body em { font-style: italic; }
+.ch-body strong { font-weight: 600; }
+
+/* ---------- End matter ---------- */
+.the-end { break-before: page; text-align: center; padding-top: 60mm; }
+.end-mark { font-family: 'Fraunces', serif; font-style: italic; font-size: 18pt; color: var(--plum); margin: 0; }
+
+.afterword { break-before: page; padding-top: 14mm; font-size: 10pt; }
+.aw-heading { font-family: 'Fraunces', serif; font-style: italic; font-weight: 400; font-size: 18pt; color: var(--plum); text-align: center; margin: 0 0 8mm; }
+.afterword ul { padding-left: 4.5mm; }
+.afterword li { margin-bottom: 3mm; }
+.afterword li::marker { color: var(--rose); }
+.afterword a { color: var(--rose); text-decoration: none; word-break: break-all; }
+.aw-sign { margin-top: 12mm; text-align: center; font-family: 'Fraunces', serif; font-style: italic; color: var(--plum); }
+.aw-sign span { font-family: 'Caveat', cursive; font-style: normal; font-size: 20pt; color: var(--rose); }

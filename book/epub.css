@@ -1,0 +1,6 @@
+/* Minimal EPUB styling: e-readers override fonts and sizes, so keep it light. */
+body { line-height: 1.5; }
+h1 { font-weight: normal; font-style: italic; text-align: center; margin: 2em 0 1.5em; page-break-before: always; }
+p { margin: 0; text-indent: 1.3em; text-align: justify; }
+h1 + p { text-indent: 0; }
+nav#toc ol { list-style: none; padding-left: 0; }

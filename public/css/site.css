@@ -490,3 +490,98 @@ a { text-underline-offset: 0.2em; }
 
 .measure { max-width: 36rem; }
 .measure-wide { max-width: 40rem; }
+
+/* ---------- Excerpt ---------- */
+.excerpt {
+  position: relative;
+  max-width: 40rem;
+  background: var(--paper);
+  border-radius: 6px 14px 14px 6px;
+  box-shadow: var(--shadow-book);
+  padding: clamp(2rem, 6vw, 4rem) clamp(1.5rem, 6vw, 4rem) 0;
+  overflow: hidden;
+}
+.excerpt::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  background: linear-gradient(90deg, rgba(46, 36, 51, 0.12), transparent);
+}
+.excerpt-label {
+  text-align: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--rose-deep);
+  margin-bottom: 0.5rem;
+}
+.excerpt-title { text-align: center; font-style: italic; font-size: clamp(1.5rem, 4vw, 2rem); margin-bottom: 2rem; }
+.excerpt-body p {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  line-height: 1.75;
+  margin: 0;
+  text-indent: 1.5em;
+}
+.excerpt-body p:first-child { text-indent: 0; }
+.excerpt-body p:first-child::first-line { font-variant-caps: small-caps; letter-spacing: 0.04em; color: var(--plum); }
+.excerpt-more {
+  position: relative;
+  margin: -5rem calc(-1 * clamp(1.5rem, 6vw, 4rem)) 0;
+  padding: 7rem 1.5rem 2.5rem;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(255, 253, 249, 0), var(--paper) 55%);
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* ---------- Quotes ---------- */
+.quotes-band { background: linear-gradient(135deg, var(--plum), #3a2a42); }
+.quote-card {
+  height: 100%;
+  margin: 0;
+  padding: 2rem 1.75rem;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.quote-card blockquote { margin: 0 0 1.25rem; }
+.quote-card blockquote p {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.3rem;
+  line-height: 1.45;
+  color: #fff;
+  margin: 0;
+}
+.quote-card blockquote p::before { content: '“'; color: var(--peach); font-size: 2.6rem; line-height: 0; vertical-align: -0.9rem; margin-right: 0.15rem; }
+.quote-card figcaption { color: var(--peach); font-size: 0.85rem; letter-spacing: 0.06em; font-weight: 600; }
+.quote-card cite { font-style: normal; }
+
+/* ---------- Inside the book ---------- */
+.chapter-list {
+  list-style: none;
+  counter-reset: ch;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  columns: 2 16rem;
+  column-gap: 2rem;
+}
+.chapter-list li {
+  break-inside: avoid;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-display);
+  color: var(--plum);
+  line-height: 1.35;
+}
+.for-list { padding-left: 1.1rem; margin: 0 0 1rem; }
+.for-list li { margin-bottom: 0.55rem; }
+.for-list li::marker { color: var(--rose); }
+.excerpt-more .btn { font-family: var(--font-body); font-style: normal; }
