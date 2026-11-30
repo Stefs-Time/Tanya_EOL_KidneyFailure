@@ -1,0 +1,53 @@
+<%- include('partials/top', { pageTitle: 'Order ' + order.reference }) %>
+<% const csrf = `<input type="hidden" name="_csrf" value="${csrfToken}">`; %>
+      <a class="small" href="/admin/orders">← All orders</a>
+      <h1 class="admin-title">Order <%= order.reference %></h1>
+      <% if (order.flag) { %><div class="alert alert-danger" role="alert"><strong>Needs a check:</strong> <%= order.flag %>. Look the payment up in your <%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %> account before doing anything.</div><% } %>
+      <% if (order.status === 'paid' && order.email_error) { %><div class="alert alert-warning" role="alert"><strong>The download email didn’t send:</strong> <%= order.email_error %>. Fix the email settings, then press “Email the link”.</div><% } %>
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <section class="admin-card h-100">
+            <dl class="row mb-0 small">
+              <dt class="col-5">Status</dt><dd class="col-7"><strong><%= order.status %></strong><%= order.gateway_mode === 'test' ? ' (test payment)' : '' %></dd>
+              <dt class="col-5">Buyer</dt><dd class="col-7"><%= order.name || '(no name)' %><br><a href="mailto:<%= order.email %>"><%= order.email %></a></dd>
+              <dt class="col-5">Amount</dt><dd class="col-7">R<%= (order.amount_cents / 100).toFixed(2) %></dd>
+              <dt class="col-5">Paid with</dt><dd class="col-7"><%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %><%= order.gateway_payment_id ? ' · ' + order.gateway_payment_id : '' %></dd>
+              <dt class="col-5">Created</dt><dd class="col-7"><%= h.formatDateTime(order.created_at) %></dd>
+              <% if (order.paid_at) { %><dt class="col-5">Paid</dt><dd class="col-7"><%= h.formatDateTime(order.paid_at) %></dd><% } %>
+              <% if (order.status === 'paid') { %>
+              <dt class="col-5">Downloads</dt><dd class="col-7"><%= order.downloads_used %> of <%= order.download_limit %> used</dd>
+              <dt class="col-5">Link valid until</dt><dd class="col-7"><%= h.formatDateTime(order.expires_at) %></dd>
+              <dt class="col-5">Email</dt><dd class="col-7"><%= order.email_sent_at ? 'sent ' + h.formatDateTime(order.email_sent_at) : 'not sent' %></dd>
+              <% } %>
+            </dl>
+          </section>
+        </div>
+        <div class="col-lg-6">
+          <section class="admin-card h-100">
+            <h2 class="admin-card-title">Actions</h2>
+            <% if (order.status === 'paid') { %>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <form method="post" action="/admin/orders/<%= order.id %>/resend"><%- csrf %><button class="btn btn-sm btn-grace">Email the link</button></form>
+              <form method="post" action="/admin/orders/<%= order.id %>/reset-downloads"><%- csrf %><button class="btn btn-sm btn-outline-grace">Reset downloads &amp; extend</button></form>
+              <form method="post" action="/admin/orders/<%= order.id %>/new-link" data-confirm="Create a new link? The current link stops working immediately."><%- csrf %><button class="btn btn-sm btn-outline-grace">New link (old stops working)</button></form>
+              <form method="post" action="/admin/orders/<%= order.id %>/refunded" data-confirm="Mark as refunded? The buyer’s link stops working. Refund the money in PayFast/Yoco yourself."><%- csrf %><button class="btn btn-sm btn-outline-danger">Mark refunded</button></form>
+            </div>
+            <% if (orderUrl) { %><p class="small mb-1">Buyer’s private link (share only with the buyer):</p><p class="small"><code class="text-break"><%= orderUrl %></code></p><% } %>
+            <% } else if (order.status === 'pending' || order.status === 'cancelled' || order.status === 'failed') { %>
+            <p class="small">Not paid. If the buyer says they paid, find the payment in your <%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %> account first.</p>
+            <form method="post" action="/admin/orders/<%= order.id %>/mark-paid" data-confirm="Only do this if you have found this payment in your PayFast or Yoco account. Mark as paid and email the download link?">
+              <%- csrf %><input type="hidden" name="confirm" value="yes"><button class="btn btn-sm btn-outline-danger">I found the payment: mark as paid</button>
+            </form>
+            <% } else { %>
+            <p class="small text-soft mb-0">No actions for refunded orders.</p>
+            <% } %>
+          </section>
+        </div>
+      </div>
+      <section class="admin-card mt-4" aria-labelledby="ev-title">
+        <h2 class="admin-card-title" id="ev-title">History</h2>
+        <ul class="small mb-0 ps-3">
+          <% for (const ev of events) { %><li><span class="text-soft"><%= h.formatDateTime(ev.at) %></span> · <strong><%= ev.kind.replace(/_/g, ' ') %></strong><%= ev.detail ? ': ' + ev.detail : '' %></li><% } %>
+        </ul>
+      </section>
+<%- include('partials/bottom') %>

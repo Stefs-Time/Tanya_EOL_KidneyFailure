@@ -1,0 +1,40 @@
+<%- include('partials/head', { title: 'Terms of sale' }) %>
+<%- include('partials/nav') %>
+  <main id="main">
+    <header class="page-header">
+      <div class="container">
+        <span class="eyebrow">Terms of sale</span>
+        <h1>Buying the book from this website</h1>
+      </div>
+    </header>
+    <section class="section-tight">
+      <div class="container">
+        <div class="prose">
+          <h2>Who you’re buying from</h2>
+          <p><strong><%= settings.seller_name %></strong><br>
+            <% if (settings.seller_address) { %><%- h.escapeHtml(settings.seller_address).replace(/\n/g, '<br>') %><br><% } %>
+            <% if (settings.contact_email) { %>Email: <a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a><br><% } %>
+            <% if (settings.seller_phone) { %>Phone: <%= settings.seller_phone %><% } %></p>
+
+          <h2>What you get</h2>
+          <p><cite><%= settings.book_title %></cite> by <%= settings.author_name %> as a digital download (<%= settings.book_format %>) for <strong><%= priceLabel %></strong>, for your personal use. You don’t receive a printed book.</p>
+
+          <h2>Payment</h2>
+          <p>Payment is processed securely by PayFast or Yoco. This website never sees or stores your card or bank details. Prices are in South African rand.</p>
+
+          <h2>Delivery</h2>
+          <p>As soon as your payment is confirmed, you can download the book from your order page, and a link is emailed to you. The link works for <%= settings.download_days %> days and allows <%= settings.download_limit %> downloads. If you need more time or more downloads, just ask.</p>
+
+          <h2>Refunds</h2>
+          <p><%- h.escapeHtml(settings.refund_policy).replace(/\n/g, '<br>') %></p>
+
+          <h2>Copyright</h2>
+          <p>The book is licensed for the personal use of the buyer only. Please don’t share or resell the files. Every purchase directly supports <%= settings.author_name.split(' ')[0] %> and her family.</p>
+
+          <h2>Your information</h2>
+          <p>We keep your email address, name and order details to deliver the book, answer questions and keep accounting records. See the <a href="/privacy">privacy notice</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+<%- include('partials/footer') %>

@@ -114,3 +114,10 @@ body.admin { background: #f6f2ee; font-size: 1rem; }
 .help-card ol { padding-left: 1.1rem; }
 .help-card li { margin-bottom: 0.45rem; }
 .min-w-0 { min-width: 0; }
+.guide { border: 1px solid #f1d49a; background: #fffaf0; border-radius: 0.8rem; }
+.guide summary { cursor: pointer; padding: 0.75rem 1rem; font-weight: 700; color: var(--plum); }
+.guide-body { padding: 0 1.1rem 1rem; font-size: 0.93rem; }
+.guide-body h3 { font-family: var(--font-body); font-size: 0.95rem; font-weight: 700; margin: 1rem 0 0.4rem; color: var(--ink); }
+.guide-body ol, .guide-body ul { padding-left: 1.2rem; }
+.guide-body li { margin-bottom: 0.35rem; }
+.money-input { max-width: 14rem; }

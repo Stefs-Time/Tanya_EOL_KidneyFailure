@@ -23,6 +23,7 @@ const SECTIONS = [
       { key: 'https', kind: 'auto', who: 'Developer', title: 'Secure connection (HTTPS)', how: 'Railway provides HTTPS automatically. Open the site using the https:// address. If this shows as not done while you are on https://, contact your developer.' },
       { key: 'healthcheck', kind: 'manual', who: 'Developer', title: 'Health check configured', how: 'In Railway → the website service → Settings → Deploy, set the Healthcheck Path to /healthz. Railway then only switches to a new version once it is working.' },
       { key: 'backups', kind: 'manual', who: 'Developer', title: 'Database backups turned on', how: 'In Railway → the Postgres service → Backups, enable scheduled backups. All journal posts, photos and settings live in this database.' },
+      { key: 'railway_pro', kind: 'manual', who: 'Developer', title: 'Railway plan allows email (Pro)', how: 'Railway only allows sending email over SMTP on the Pro plan and above (Free, Trial and Hobby block it). Upgrade the project to Pro, then redeploy. Without it, buyers won’t receive download emails.' },
       { key: 'domain', kind: 'manual', who: 'Developer', title: 'Own domain connected (optional)', how: 'In Railway → Settings → Networking → Custom Domain, add the domain and copy the DNS record Railway shows into your domain registrar. Then set the Website address in Settings.' },
     ],
   },
@@ -56,8 +57,20 @@ const SECTIONS = [
     ],
   },
   {
+    id: 'direct',
+    title: '5. Selling directly (PayFast / Yoco)',
+    intro: 'Optional, but it keeps the most money for Tanya. Buyers pay on this website and download straight away. Each step is explained on the page it mentions.',
+    items: [
+      { key: 'email_tested', kind: 'manual', who: 'Owner', title: 'Email server set up and tested', how: 'Back office → Email: enter the details from your email host and press “Send a test email”. This ticks itself when the test succeeds.' },
+      { key: 'book_files', kind: 'auto', who: 'Owner', title: 'Book PDF uploaded', how: 'Back office → Book files: upload the PDF (and EPUB) buyers will receive.' },
+      { key: 'gateway_ready', kind: 'auto', who: 'Owner', title: 'PayFast or Yoco connected', how: 'Back office → Payments: follow the PayFast or Yoco guide, enter the details, switch it on. For Yoco, press Connect.' },
+      { key: 'test_sale', kind: 'manual', who: 'Owner', title: 'Test purchase completed in test mode', how: 'With PayFast in sandbox mode or a Yoco sk_test_ key, buy the book on the website, check the download page and email, then check the order in Orders.' },
+      { key: 'direct_live', kind: 'auto', who: 'Owner', title: 'Direct sales switched on', how: 'After a successful test purchase: in Back office → Payments, change PayFast to Live with your live details (and/or save the sk_live_ Yoco key and press Connect again), then switch on “Sell directly from this website”.' },
+    ],
+  },
+  {
     id: 'content',
-    title: '5. Approve the words',
+    title: '6. Approve the words',
     intro: 'Read these before the site goes public. Everything was taken from the book and your public pages, but you should be happy with every word.',
     items: [
       { key: 'approve_story', kind: 'manual', who: 'Owner', title: 'Homepage story and timeline approved', how: 'Read “Meet Tanya” and “Her journey” on the homepage, including the entry about Nathaniel. Ask your developer for any changes to these sections.' },
@@ -69,7 +82,7 @@ const SECTIONS = [
   },
   {
     id: 'launch',
-    title: '6. Go live',
+    title: '7. Go live',
     intro: 'Once everything above is done:',
     items: [
       { key: 'share', kind: 'manual', who: 'Owner', title: 'Shared the website', how: 'Post the website address on Facebook. Tip: add ?utm_source=facebook to the link so the Dashboard shows how many visitors came from that post.' },
@@ -87,6 +100,9 @@ async function autoStatus({ req, config, settings, pool }) {
     pool.query(`SELECT count(*)::int AS n FROM posts WHERE status = 'published'`),
     pool.query('SELECT count(*)::int AS n FROM store_links WHERE enabled'),
   ]);
+  const { rows: files } = await pool.query(`SELECT count(*)::int AS n FROM book_files WHERE kind = 'pdf'`);
+  const payfastOk = settings.payfast_enabled && settings.payfast_merchant_id && settings.payfast_merchant_key;
+  const yocoOk = settings.yoco_enabled && settings.yoco_secret_key && settings.yoco_webhook_secret;
   return {
     database: true,
     production: config.isProd,
@@ -97,6 +113,9 @@ async function autoStatus({ req, config, settings, pool }) {
     buy_link: stores[0].n > 0,
     contact_email: Boolean(settings.contact_email),
     published_post: posts[0].n > 0,
+    book_files: files[0].n > 0,
+    gateway_ready: Boolean(payfastOk || yocoOk),
+    direct_live: settings.direct_enabled === true,
   };
 }
 

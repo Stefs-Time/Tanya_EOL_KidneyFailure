@@ -1,0 +1,30 @@
+<details class="guide mb-3">
+  <summary>Guide: setting up PayFast (about 20 minutes, plus PayFast’s checks)</summary>
+  <div class="guide-body">
+    <h3>1. Try it first with PayFast’s test account (no sign-up needed)</h3>
+    <p>PayFast publishes a shared test (“sandbox”) account. Use it to see the whole purchase work before anything is real:</p>
+    <ul>
+      <li>Mode: <strong>Testing (sandbox)</strong></li>
+      <li>Merchant ID: <code>10000100</code> · Merchant Key: <code>46f0cd694581a</code></li>
+      <li>Salt Passphrase: <strong>leave it empty</strong>. The shared test account has no passphrase, and entering one makes PayFast reject the payment (“signature does not match”).</li>
+      <li>When PayFast asks you to log in as the buyer, use <code>sbtu01@payfast.io</code> with password <code>clientpass</code> and pay from the test wallet.</li>
+    </ul>
+    <p class="small">These are PayFast’s public test details from their developer documentation. No real money moves. PayFast recommends creating your own free sandbox account at <a href="https://sandbox.payfast.co.za" target="_blank" rel="noopener">sandbox.payfast.co.za</a>. If you set a passphrase there, enter the same passphrase here.</p>
+    <p class="small"><strong>Important:</strong> the passphrase here must always match the one set in that PayFast account exactly, or be empty if none is set there. A mismatch makes every payment fail with “signature does not match”.</p>
+
+    <h3>2. Open your real PayFast account</h3>
+    <ol>
+      <li>Go to <a href="https://payfast.io" target="_blank" rel="noopener">payfast.io</a> and choose <em>Sign me up</em>. Choose <em>Online payments</em> when asked.</li>
+      <li>Complete the registration. PayFast will tell you which documents they need to verify you and the bank account payouts go to. Have your ID and proof of your bank account ready.</li>
+      <li>Wait for PayFast to approve the account. You can keep testing with sandbox meanwhile.</li>
+    </ol>
+
+    <h3>3. Copy your live details into the boxes below</h3>
+    <ol>
+      <li>Log in to your PayFast dashboard and open <strong>Settings</strong>. Your <strong>Merchant ID</strong> and <strong>Merchant Key</strong> are shown there.</li>
+      <li>In the same Settings section, set a <strong>Salt Passphrase</strong> (a long phrase only you know), and type the exact same phrase below.</li>
+      <li>Change <strong>Mode</strong> to <strong>Live</strong>, paste the Merchant ID and Key, save, and switch on “Offer PayFast at checkout”.</li>
+    </ol>
+    <p class="small mb-0">You don’t need to set a notification (ITN) address in PayFast: the website sends its own address with every payment. PayFast’s fees are listed on payfast.io.</p>
+  </div>
+</details>

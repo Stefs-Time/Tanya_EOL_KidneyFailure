@@ -1,0 +1,78 @@
+<%- include('partials/head', { title: 'Checkout' }) %>
+<%- include('partials/nav') %>
+<% const err = (k) => errors[k] ? `<div class="invalid-feedback d-block">${h.escapeHtml(errors[k])}</div>` : ''; const cls = (k) => errors[k] ? ' is-invalid' : '';
+   const names = { payfast: ['PayFast', 'Card, instant EFT, SnapScan and more'], yoco: ['Yoco', 'Debit or credit card'] }; %>
+  <main id="main">
+    <header class="page-header">
+      <div class="container">
+        <span class="eyebrow">Checkout</span>
+        <h1><%= settings.book_title %></h1>
+        <p class="lede mb-0"><%= formats.join(' & ') %> download · <strong><%= priceLabel %></strong></p>
+      </div>
+    </header>
+    <section class="section-tight">
+      <div class="container">
+        <div class="row g-4 g-lg-5">
+          <div class="col-lg-7">
+            <% if (Object.keys(errors).length) { %><div class="alert alert-danger" role="alert">Please check the details below.</div><% } %>
+            <form method="post" action="/buy/direct" class="checkout-card" novalidate>
+              <div class="mb-3">
+                <label class="form-label" for="email">Email address</label>
+                <input class="form-control form-control-lg<%= cls('email') %>" id="email" name="email" type="email" autocomplete="email" value="<%= form.email %>" required aria-describedby="email-help">
+                <%- err('email') %>
+                <div class="form-text" id="email-help">Your download link is sent here, so please double-check it.</div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label" for="email_confirm">Email address again</label>
+                <input class="form-control form-control-lg<%= cls('email_confirm') %>" id="email_confirm" name="email_confirm" type="email" autocomplete="email" value="<%= form.email_confirm %>" required>
+                <%- err('email_confirm') %>
+              </div>
+              <div class="mb-4">
+                <label class="form-label" for="name">Your name (optional)</label>
+                <input class="form-control form-control-lg" id="name" name="name" autocomplete="name" value="<%= form.name %>" maxlength="100">
+              </div>
+              <% if (gateways.length > 1) { %>
+              <fieldset class="mb-4">
+                <legend class="form-label">How would you like to pay?</legend>
+                <div class="pay-options">
+                  <% for (const g of gateways) { %>
+                  <label class="pay-option">
+                    <input class="form-check-input" type="radio" name="gateway" value="<%= g %>"<%= form.gateway === g ? ' checked' : '' %>>
+                    <span><strong><%= names[g][0] %></strong><small><%= names[g][1] %></small></span>
+                  </label>
+                  <% } %>
+                </div>
+                <%- err('gateway') %>
+              </fieldset>
+              <% } else { %>
+              <input type="hidden" name="gateway" value="<%= gateways[0] %>">
+              <%- err('gateway') %>
+              <% } %>
+              <div class="form-check mb-4">
+                <input class="form-check-input<%= cls('agree') %>" type="checkbox" id="agree" name="agree">
+                <label class="form-check-label" for="agree">I accept the <a href="/terms" target="_blank" rel="noopener">terms of sale</a>, including the refund policy for digital downloads.</label>
+                <%- err('agree') %>
+              </div>
+              <button class="btn btn-grace btn-lg w-100">Continue to secure payment · <%= priceLabel %></button>
+              <p class="small text-soft mt-3 mb-0">You’ll pay on <%= gateways.map((g) => names[g][0]).join(' or ') %>’s secure page. This website never sees your card details.</p>
+            </form>
+          </div>
+          <div class="col-lg-5">
+            <aside class="checkout-summary">
+              <img src="/images/book-cover.jpg" alt="" width="120" height="185">
+              <div>
+                <p class="fw-semibold mb-1"><%= settings.book_title %></p>
+                <p class="small text-soft mb-2">by <%= settings.author_name %></p>
+                <ul class="small mb-0 ps-3">
+                  <li>Instant download (<%= formats.join(' & ') %>)</li>
+                  <li>Link emailed to you, valid <%= settings.download_days %> days</li>
+                  <li>Works on phones, tablets, computers and e-readers</li>
+                </ul>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+<%- include('partials/footer') %>

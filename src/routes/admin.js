@@ -5,13 +5,17 @@ const express = require('express');
 const multer = require('multer');
 const { rateLimit } = require('express-rate-limit');
 
-const { csrfProtection } = require('../lib/csrf');
+const { csrfProtection, requireCsrfAfterUpload } = require('../lib/csrf');
 const { httpError } = require('../lib/http-error');
 const { slugify, isValidSlug } = require('../lib/slug');
 const { renderMarkdown } = require('../lib/markdown');
 const { processUpload } = require('../lib/images');
 const { validatePassword } = require('../repos/users');
-const { GROUPS, SETTINGS, coerce } = require('../settings/schema');
+const { GROUPS, SETTINGS, coerce, formatRand } = require('../settings/schema');
+const { testEmail, passwordResetEmail } = require('../mail/templates');
+const yoco = require('../payments/yoco');
+const { detectKind, KINDS: BOOK_KINDS, MAX_BYTES: BOOK_MAX_BYTES } = require('../repos/book-files');
+const { newToken, hashToken } = require('../lib/secrets');
 const { loadGuide, setManual } = require('../launch/checklist');
 const { decoratePost } = require('./public');
 const { CATALOG, BY_KEY: STORE_BY_KEY, validateStoreUrl } = require('../stores/catalog');
@@ -64,7 +68,7 @@ async function validatePost(body, repos, existingId = null) {
 }
 
 module.exports = function adminRoutes(ctx) {
-  const { pool, repos, settings, analytics, config } = ctx;
+  const { pool, repos, settings, analytics, config, mailer, orders, direct } = ctx;
   const router = express.Router();
 
   // The back office is never cached or indexed.
@@ -113,6 +117,63 @@ module.exports = function adminRoutes(ctx) {
     });
   });
 
+  // ---------- Forgotten password (by email) ----------
+  const forgotLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false });
+
+  router.get('/forgot', async (req, res) => {
+    res.render('admin/forgot', { sent: false, mailReady: await mailer.isConfigured() });
+  });
+
+  router.post('/forgot', forgotLimiter, async (req, res) => {
+    const email = String(req.body.email ?? '').trim().toLowerCase().slice(0, 200);
+    const { rows } = await pool.query('SELECT id FROM admin_users WHERE email = $1', [email]);
+    if (rows[0] && (await mailer.isConfigured())) {
+      const { token, hash } = newToken(32);
+      await pool.query('DELETE FROM password_resets WHERE admin_id = $1 OR expires_at < now()', [rows[0].id]);
+      await pool.query(`INSERT INTO password_resets (token_hash, admin_id, expires_at) VALUES ($1, $2, now() + interval '1 hour')`, [hash, rows[0].id]);
+      const origin = res.locals.settings.site_url || `${req.protocol}://${req.get('host')}`;
+      try {
+        await mailer.send({ to: email, ...passwordResetEmail({ settings: res.locals.settings, resetUrl: `${origin}/admin/reset/${token}` }) });
+      } catch (err) {
+        console.error(`Password reset email failed: ${err.message}`);
+      }
+    }
+    // Same answer whether or not the account exists.
+    res.render('admin/forgot', { sent: true, mailReady: true });
+  });
+
+  const findReset = async (token) => {
+    if (!/^[A-Za-z0-9_-]{30,60}$/.test(String(token))) return null;
+    const { rows } = await pool.query(
+      `SELECT r.admin_id, a.email FROM password_resets r JOIN admin_users a ON a.id = r.admin_id
+       WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > now()`,
+      [hashToken(token)],
+    );
+    return rows[0] ?? null;
+  };
+
+  router.get('/reset/:token', async (req, res) => {
+    const reset = await findReset(req.params.token);
+    res.status(reset ? 200 : 410).render('admin/reset', { valid: Boolean(reset), token: req.params.token, email: reset?.email ?? '', errors: {} });
+  });
+
+  router.post('/reset/:token', forgotLimiter, async (req, res) => {
+    const reset = await findReset(req.params.token);
+    if (!reset) return res.status(410).render('admin/reset', { valid: false, token: '', email: '', errors: {} });
+    const next = String(req.body.new_password ?? '');
+    const errors = {};
+    const problem = validatePassword(next, reset.email);
+    if (problem) errors.new_password = problem;
+    if (next !== String(req.body.confirm_password ?? '')) errors.confirm_password = 'The two passwords don’t match.';
+    if (Object.keys(errors).length) {
+      return res.status(422).render('admin/reset', { valid: true, token: req.params.token, email: reset.email, errors });
+    }
+    await repos.users.setPassword(reset.admin_id, next, { mustChange: false });
+    await pool.query('UPDATE password_resets SET used_at = now() WHERE token_hash = $1', [hashToken(req.params.token)]);
+    await pool.query('DELETE FROM password_resets WHERE admin_id = $1 AND used_at IS NULL', [reset.admin_id]);
+    return res.render('admin/login', { error: null, email: reset.email, notice: 'Password changed. You can log in now.' });
+  });
+
   // ---------- Everything below requires a logged-in admin ----------
   router.use(async (req, res, next) => {
     if (!req.session.adminId) return res.redirect('/admin/login');
@@ -135,13 +196,14 @@ module.exports = function adminRoutes(ctx) {
   // ---------- Dashboard ----------
   router.get('/', async (req, res) => {
     const days = [7, 30, 90, 365].includes(Number(req.query.days)) ? Number(req.query.days) : 30;
-    const [stats, guide, published] = await Promise.all([
+    const [stats, guide, published, sales] = await Promise.all([
       analytics.summary(days),
       loadGuide({ req, config, settings: res.locals.settings, pool }),
       repos.posts.countPublished(),
+      orders.salesSummary(days),
     ]);
     const storeNames = Object.fromEntries(CATALOG.map((c) => [c.key, c.name]));
-    res.render('admin/dashboard', { stats, guide, published, storeNames, section: 'dashboard' });
+    res.render('admin/dashboard', { stats, guide, published, storeNames, sales, salesLabel: formatRand(sales.cents), directLive: (await direct.status()).live, section: 'dashboard' });
   });
 
   // ---------- Posts ----------
@@ -219,6 +281,7 @@ module.exports = function adminRoutes(ctx) {
   router.post('/media', uploadLimiter, (req, res, next) => {
     upload.single('image')(req, res, async (err) => {
       try {
+        requireCsrfAfterUpload(req);
         if (err) {
           const message = err.code === 'LIMIT_FILE_SIZE' ? 'That photo is larger than 15 MB. Please choose a smaller one.' : 'Upload failed.';
           throw httpError(422, message);
@@ -321,26 +384,224 @@ module.exports = function adminRoutes(ctx) {
     res.redirect('/admin/stores');
   });
 
-  // ---------- Settings ----------
-  const renderSettings = (res, values, errors, status = 200) =>
-    res.status(status).render('admin/settings', { groups: GROUPS, defs: SETTINGS, values, errors, section: 'settings' });
+  // ---------- Settings (General / Payments / Email share one engine) ----------
+  const PAGES = {
+    general: { path: '/settings', view: 'admin/settings', section: 'settings' },
+    payments: { path: '/payments', view: 'admin/payments', section: 'payments' },
+    email: { path: '/email', view: 'admin/email', section: 'email' },
+  };
+  const defsFor = (page) => {
+    const groupIds = new Set(GROUPS.filter((g) => g.page === page).map((g) => g.id));
+    return SETTINGS.filter((d) => groupIds.has(d.group) && !d.hidden);
+  };
 
-  router.get('/settings', (req, res) => renderSettings(res, res.locals.settings, {}));
+  async function pageExtras(page, req, res) {
+    if (page === 'payments') {
+      const origin = res.locals.settings.site_url || `${req.protocol}://${req.get('host')}`;
+      return {
+        blockers: (await direct.status()).blockers,
+        urls: { payfastNotify: `${origin}/payments/payfast/notify`, yocoWebhook: `${origin}/payments/yoco/webhook`, origin },
+        httpsOk: origin.startsWith('https://'),
+      };
+    }
+    if (page === 'email') return { mailReady: await mailer.isConfigured() };
+    return {};
+  }
 
-  router.post('/settings', async (req, res) => {
-    const errors = {};
-    const values = {};
-    for (const def of SETTINGS) {
-      const result = coerce(def, req.body[def.key]);
-      if (result.error) errors[def.key] = result.error;
-      else values[def.key] = result.value;
+  async function renderSettingsPage(page, req, res, values, errors, status = 200) {
+    const groups = GROUPS.filter((g) => g.page === page);
+    res.status(status).render(PAGES[page].view, {
+      groups,
+      defs: defsFor(page),
+      values,
+      errors,
+      section: PAGES[page].section,
+      ...(await pageExtras(page, req, res)),
+    });
+  }
+
+  for (const page of Object.keys(PAGES)) {
+    router.get(PAGES[page].path, (req, res) => renderSettingsPage(page, req, res, res.locals.settings, {}));
+
+    router.post(PAGES[page].path, async (req, res) => {
+      const errors = {};
+      const values = {};
+      for (const def of defsFor(page)) {
+        if (def.type === 'secret' && req.body[`${def.key}__clear`] === 'on') {
+          values[def.key] = null;
+          continue;
+        }
+        const result = coerce(def, req.body[def.key]);
+        if (result.error) errors[def.key] = result.error;
+        else if (!result.keep) values[def.key] = result.value;
+      }
+      // A new Yoco key needs its own webhook connection.
+      if ('yoco_secret_key' in values) values.yoco_webhook_secret = null;
+
+      if (Object.keys(errors).length) {
+        const shown = { ...res.locals.settings };
+        for (const d of defsFor(page)) {
+          if (d.type === 'secret') continue;
+          shown[d.key] = req.body[d.key] ?? (d.type === 'boolean' ? false : '');
+        }
+        return renderSettingsPage(page, req, res, shown, errors, 422);
+      }
+      // Direct selling can only be switched on once everything it needs is ready.
+      const turningOn = values.direct_enabled === true && res.locals.settings.direct_enabled !== true;
+      if (turningOn) values.direct_enabled = false;
+      await settings.saveMany(values, req.admin.id);
+      direct.invalidate();
+      if (turningOn) {
+        const { blockers } = await direct.status();
+        if (blockers.length) {
+          flash(req, `Saved, but selling directly can’t be switched on yet: ${blockers.join(' ')}`, 'error');
+          return res.redirect(`/admin${PAGES[page].path}`);
+        }
+        await settings.saveMany({ direct_enabled: true }, req.admin.id);
+        direct.invalidate();
+        flash(req, 'Saved. Direct sales are now live: “Buy direct” appears on the website.');
+        return res.redirect(`/admin${PAGES[page].path}`);
+      }
+      flash(req, 'Saved. The website has been updated.');
+      return res.redirect(`/admin${PAGES[page].path}`);
+    });
+  }
+
+  // Yoco: register our webhook and store its signing secret.
+  router.post('/payments/yoco/connect', async (req, res) => {
+    const key = await settings.getSecret('yoco_secret_key');
+    if (!key) {
+      flash(req, 'Save your Yoco secret key first.', 'error');
+      return res.redirect('/admin/payments#group-yoco');
     }
-    if (Object.keys(errors).length) {
-      return renderSettings(res, { ...res.locals.settings, ...Object.fromEntries(SETTINGS.map((d) => [d.key, req.body[d.key] ?? (d.type === 'boolean' ? false : '')])) }, errors, 422);
+    const origin = res.locals.settings.site_url || `${req.protocol}://${req.get('host')}`;
+    if (!origin.startsWith('https://')) {
+      flash(req, 'Set Settings → Website address to your https:// address first. Yoco only sends notifications to secure addresses.', 'error');
+      return res.redirect('/admin/payments#group-yoco');
     }
-    await settings.saveMany(values, req.admin.id);
-    flash(req, 'Settings saved. The website has been updated.');
-    return res.redirect('/admin/settings');
+    try {
+      const hook = await yoco.registerWebhook(key, `${origin}/payments/yoco/webhook`, { fetchImpl: (...a) => (ctx.fetchImpl ?? fetch)(...a) });
+      if (!hook?.secret) throw new Error('Yoco did not return a signing secret');
+      await settings.saveMany({ yoco_webhook_secret: hook.secret }, req.admin.id);
+      direct.invalidate();
+      flash(req, `Connected. Yoco will now confirm payments to this website (${hook.mode || yoco.modeOfKey(key)} mode).`);
+    } catch (err) {
+      flash(req, `Couldn’t connect to Yoco: ${err.message}`, 'error');
+    }
+    return res.redirect('/admin/payments#group-yoco');
+  });
+
+  // Email: send a test message to the logged-in admin.
+  router.post('/email/test', async (req, res) => {
+    const to = String(req.body.to ?? '').trim() || req.admin.email;
+    try {
+      await mailer.send({ to, ...testEmail({ settings: res.locals.settings }) });
+      await setManual(pool, 'email_tested', true, req.admin.id);
+      flash(req, `Test email sent to ${to}. Check the inbox (and spam folder).`);
+    } catch (err) {
+      flash(req, err.message, 'error');
+    }
+    res.redirect('/admin/email');
+  });
+
+  // ---------- Book files ----------
+  const bookUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: BOOK_MAX_BYTES, files: 1, fields: 5 } });
+
+  router.get('/book-files', async (req, res) => {
+    res.render('admin/book-files', { files: await repos.bookFiles.list(), kinds: BOOK_KINDS, section: 'book-files' });
+  });
+
+  router.post('/book-files', (req, res, next) => {
+    bookUpload.single('file')(req, res, async (err) => {
+      try {
+        requireCsrfAfterUpload(req);
+        if (err) throw httpError(422, err.code === 'LIMIT_FILE_SIZE' ? 'That file is larger than 60 MB.' : 'Upload failed.');
+        if (!req.file) throw httpError(422, 'Choose a file to upload.');
+        const kind = detectKind(req.file.buffer);
+        if (!kind) throw httpError(422, 'That file isn’t a PDF or EPUB. Please upload the book files produced for sale.');
+        await repos.bookFiles.save(kind, String(req.file.originalname).slice(0, 200), req.file.buffer, req.admin.id);
+        direct.invalidate();
+        flash(req, `${BOOK_KINDS[kind].label} uploaded. Buyers will get this version from now on.`);
+        res.redirect('/admin/book-files');
+      } catch (e) {
+        if (e.status === 422) {
+          flash(req, e.message, 'error');
+          return res.redirect('/admin/book-files');
+        }
+        return next(e);
+      }
+    });
+  });
+
+  router.post('/book-files/:kind/delete', async (req, res) => {
+    if (!BOOK_KINDS[req.params.kind]) throw httpError(404, 'Not found');
+    await repos.bookFiles.remove(req.params.kind);
+    direct.invalidate();
+    flash(req, 'File removed.');
+    res.redirect('/admin/book-files');
+  });
+
+  // ---------- Orders ----------
+  router.get('/orders', async (req, res) => {
+    const status = ['pending', 'paid', 'failed', 'cancelled', 'refunded'].includes(req.query.status) ? req.query.status : '';
+    const q = String(req.query.q ?? '').trim().slice(0, 100);
+    res.render('admin/orders', { list: await orders.list({ status, q, limit: 200 }), status, q, section: 'orders' });
+  });
+
+  const loadOrder = async (req) => {
+    const order = await orders.findById(req.params.id);
+    if (!order) throw httpError(404, 'That order doesn’t exist.');
+    return order;
+  };
+
+  router.get('/orders/:id', async (req, res) => {
+    const order = await loadOrder(req);
+    const key = await orders.accessKeyOf(order.id);
+    const origin = res.locals.settings.site_url || `${req.protocol}://${req.get('host')}`;
+    res.render('admin/order', { order, events: await orders.events(order.id), orderUrl: key ? `${origin}/order/${key}` : null, section: 'orders' });
+  });
+
+  router.post('/orders/:id/resend', async (req, res) => {
+    const order = await loadOrder(req);
+    if (order.status !== 'paid') throw httpError(400, 'Only paid orders have a download link to send.');
+    const r = await orders.sendPurchaseEmail(order.id, { fallbackOrigin: `${req.protocol}://${req.get('host')}` });
+    flash(req, r.ok ? `Download link emailed to ${order.email}.` : `Email failed: ${r.error}`, r.ok ? 'success' : 'error');
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/new-link', async (req, res) => {
+    const order = await loadOrder(req);
+    await orders.regenerateAccess(order.id);
+    if (order.status === 'paid') await orders.resetDownloads(order.id);
+    flash(req, 'A new link was created; the old one no longer works. Use “Email the link” to send it.');
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/reset-downloads', async (req, res) => {
+    const order = await loadOrder(req);
+    if (order.status !== 'paid') throw httpError(400, 'Only paid orders can be reset.');
+    await orders.resetDownloads(order.id);
+    flash(req, 'Downloads reset and the link’s expiry extended.');
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/refunded', async (req, res) => {
+    const order = await loadOrder(req);
+    if (order.status !== 'paid') throw httpError(400, 'Only paid orders can be marked as refunded.');
+    await orders.setStatus(order.id, 'refunded', `by ${req.admin.email}`);
+    flash(req, 'Marked as refunded. The download link no longer works. Remember to refund the money in PayFast or Yoco.');
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/mark-paid', async (req, res) => {
+    // Manual override after checking the payment exists in PayFast/Yoco.
+    const order = await loadOrder(req);
+    if (order.status === 'paid') throw httpError(400, 'Already paid.');
+    if (req.body.confirm !== 'yes') throw httpError(400, 'Please confirm you found this payment in your PayFast or Yoco account.');
+    await orders.event(order.id, 'manual_override', `marked paid by ${req.admin.email}`);
+    await orders.markPaid(order.id, { amountCents: order.amount_cents, source: `manual (${req.admin.email})`, fallbackOrigin: `${req.protocol}://${req.get('host')}` });
+    flash(req, 'Marked as paid and the download link was emailed.');
+    res.redirect(`/admin/orders/${order.id}`);
   });
 
   // ---------- Launch guide ----------

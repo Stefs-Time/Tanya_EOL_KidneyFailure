@@ -5,37 +5,7 @@
       <form method="post" action="/admin/settings" data-unsaved-warning novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="settings-jump mb-4">
-          <% for (const g of groups) { %><a href="#group-<%= g.id %>"><%= g.title %></a><% } %>
-        </div>
-        <% for (const g of groups) { %>
-        <section class="admin-card mb-4" id="group-<%= g.id %>" aria-labelledby="gt-<%= g.id %>">
-          <h2 class="admin-card-title" id="gt-<%= g.id %>"><%= g.title %></h2>
-          <p class="small text-soft"><%= g.help %></p>
-          <% for (const d of defs.filter((x) => x.group === g.id)) {
-               const v = values[d.key]; const bad = errors[d.key]; const id = 's-' + d.key; %>
-          <div class="mb-3">
-            <% if (d.type === 'boolean') { %>
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" role="switch" id="<%= id %>" name="<%= d.key %>"<%= (v === true || v === 'on') ? ' checked' : '' %>>
-              <label class="form-check-label" for="<%= id %>"><%= d.label %></label>
-            </div>
-            <% } else { %>
-            <label class="form-label" for="<%= id %>"><%= d.label %></label>
-            <% if (d.type === 'textarea') { %>
-            <textarea class="form-control<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>" rows="3" maxlength="<%= d.max %>"><%= v %></textarea>
-            <% } else { %>
-            <input class="form-control<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>" value="<%= v %>"
-              type="<%= d.type === 'url' ? 'url' : d.type === 'email' ? 'email' : d.type === 'number' ? 'number' : 'text' %>"
-              <% if (d.type === 'number') { %>min="<%= d.min %>" max="<%= d.max %>" step="1" inputmode="numeric"<% } else { %>maxlength="<%= d.max %>"<% } %>
-              <% if (d.type === 'url') { %>placeholder="https://"<% } %>>
-            <% } %>
-            <% if (bad) { %><div class="invalid-feedback d-block"><%= bad %></div><% } %>
-            <% } %>
-            <% if (d.help) { %><div class="form-text"><%= d.help %></div><% } %>
-          </div>
-          <% } %>
-        </section>
-        <% } %>
+          <%- include('partials/settings-fields') %>
         <div class="settings-save">
           <button class="btn btn-grace btn-lg">Save settings</button>
         </div>

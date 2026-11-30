@@ -1,6 +1,6 @@
 'use strict';
 
-const { SETTINGS, BY_KEY } = require('./schema');
+const { SETTINGS, BY_KEY, SECRET_KEYS } = require('./schema');
 
 /**
  * Settings with defaults, cached in memory. The cache is refreshed after a
@@ -9,17 +9,33 @@ const { SETTINGS, BY_KEY } = require('./schema');
  */
 const CACHE_TTL_MS = 30_000;
 
-function createSettingsStore(pool) {
+/**
+ * Secret settings are stored encrypted and never appear in getAll(): there a
+ * secret's value is only `true` (saved) or `false` (not set). Server code
+ * reads the plaintext with getSecret().
+ */
+function createSettingsStore(pool, secretBox) {
   let cache = null;
+  let secrets = new Map();
   let loadedAt = 0;
 
   async function load() {
     const { rows } = await pool.query('SELECT key, value FROM settings');
-    const values = Object.fromEntries(SETTINGS.map((s) => [s.key, s.default]));
+    const values = Object.fromEntries(SETTINGS.map((s) => [s.key, s.type === 'secret' ? false : s.default]));
+    const nextSecrets = new Map();
     for (const row of rows) {
-      if (BY_KEY.has(row.key)) values[row.key] = row.value;
+      if (!BY_KEY.has(row.key)) continue;
+      if (SECRET_KEYS.has(row.key)) {
+        const plain = secretBox.decrypt(row.value);
+        // Undecryptable (SESSION_SECRET changed) counts as not set.
+        values[row.key] = plain !== null;
+        if (plain !== null) nextSecrets.set(row.key, plain);
+      } else {
+        values[row.key] = row.value;
+      }
     }
     cache = Object.freeze(values);
+    secrets = nextSecrets;
     loadedAt = Date.now();
     return cache;
   }
@@ -30,18 +46,32 @@ function createSettingsStore(pool) {
       return load();
     },
 
-    /** Saves a validated { key: value } map in one transaction. */
+    async getSecret(key) {
+      if (!SECRET_KEYS.has(key)) throw new Error(`${key} is not a secret setting`);
+      if (!cache || Date.now() - loadedAt >= CACHE_TTL_MS) await load();
+      return secrets.get(key) ?? null;
+    },
+
+    /**
+     * Saves a validated { key: value } map in one transaction. Secret values
+     * are encrypted; a secret value of null removes it.
+     */
     async saveMany(values, adminId) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
         for (const [key, value] of Object.entries(values)) {
           if (!BY_KEY.has(key)) throw new Error(`Unknown setting ${key}`);
+          if (SECRET_KEYS.has(key) && value === null) {
+            await client.query('DELETE FROM settings WHERE key = $1', [key]);
+            continue;
+          }
+          const stored = SECRET_KEYS.has(key) ? secretBox.encrypt(value) : value;
           await client.query(
             `INSERT INTO settings (key, value, updated_by, updated_at)
              VALUES ($1, $2::jsonb, $3, now())
              ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
-            [key, JSON.stringify(value), adminId],
+            [key, JSON.stringify(stored), adminId],
           );
         }
         await client.query('COMMIT');

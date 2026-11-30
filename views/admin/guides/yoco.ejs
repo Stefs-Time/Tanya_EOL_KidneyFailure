@@ -1,0 +1,24 @@
+<details class="guide mb-3">
+  <summary>Guide: setting up Yoco (about 15 minutes, plus Yoco’s checks)</summary>
+  <div class="guide-body">
+    <h3>1. Open a Yoco account</h3>
+    <p>Sign up at <a href="https://www.yoco.com" target="_blank" rel="noopener">yoco.com</a>. Yoco verifies you and your business before you can take live payments, and will tell you what they need.</p>
+
+    <h3>2. Get your test key (works straight away)</h3>
+    <ol>
+      <li>Log in to the Yoco App at <a href="https://app.yoco.com" target="_blank" rel="noopener">app.yoco.com</a>.</li>
+      <li>Open the <strong>Checkout API</strong> integration (<a href="https://app.yoco.com/manage/yoco-connect/integration?name=checkout_api" target="_blank" rel="noopener">direct link</a>) and tap <strong>How to connect</strong>.</li>
+      <li>On the <strong>Test keys</strong> tab, copy the <strong>secret key</strong> (it starts with <code>sk_test_</code>) and paste it below. Save.</li>
+      <li>Press <strong>Connect Yoco</strong> below. This tells Yoco where to confirm payments. Press it once per key: Yoco allows only 5 connections per account.</li>
+      <li>Switch on “Offer Yoco at checkout” and make a test purchase. Yoco’s test card numbers are under <em>Test card details</em> on the same How to connect page. Test payments must be R2 or more, and don’t appear in your Yoco sales reports.</li>
+    </ol>
+
+    <h3>3. Go live</h3>
+    <ol>
+      <li>In <strong>How to connect</strong> → <strong>Verified Domains</strong>, tap <strong>Add domain</strong> and enter this website’s address. Live keys unlock once Yoco approves it.</li>
+      <li>On the <strong>Live keys</strong> tab, copy the secret key (<code>sk_live_…</code>), paste it below and save.</li>
+      <li>Press <strong>Connect Yoco</strong> again. The live key needs its own connection.</li>
+    </ol>
+    <p class="small mb-0">Never share the secret key with anyone, including by email or chat. Yoco’s fees are listed on yoco.com.</p>
+  </div>
+</details>

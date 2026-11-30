@@ -1,0 +1,18 @@
+<%- include('partials/top', { pageTitle: 'Forgotten password' }) %>
+    <div class="auth-card">
+      <h1 class="h3">Forgotten password</h1>
+      <% if (sent) { %>
+      <div class="alert alert-success" role="status">If that email belongs to a back-office account, a reset link is on its way. It works for 1 hour. Check the spam folder too.</div>
+      <% } else if (!mailReady) { %>
+      <p class="text-soft">Email isn’t set up on this website yet, so a reset link can’t be sent. Ask another back-office user to reset your password under Users, or ask your developer.</p>
+      <% } else { %>
+      <p class="text-soft">Enter your email and we’ll send you a link to choose a new password.</p>
+      <form method="post" action="/admin/forgot" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="mb-3"><label class="form-label" for="email">Email</label><input class="form-control form-control-lg" id="email" name="email" type="email" autocomplete="username" required autofocus></div>
+        <button class="btn btn-grace btn-lg w-100">Send reset link</button>
+      </form>
+      <% } %>
+      <p class="small mt-4 mb-0"><a href="/admin/login">← Back to log in</a></p>
+    </div>
+<%- include('partials/bottom') %>

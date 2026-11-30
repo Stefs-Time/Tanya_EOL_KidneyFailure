@@ -53,6 +53,33 @@ test/                    unit + integration tests (real PostgreSQL)
 
 ---
 
+## Selling directly (PayFast / Yoco)
+
+Alongside Payhip and the other stores, the site can sell the PDF/EPUB itself:
+
+1. The buyer chooses **Buy direct** on `/buy`, enters their email, and accepts the terms of sale.
+2. **PayFast:** a signed form sends the buyer to PayFast. **Yoco:** the server creates a hosted checkout and redirects to it.
+3. The provider confirms the payment server-to-server, and only that confirmation can mark an order paid:
+   - **PayFast ITN** (`POST /payments/payfast/notify`) runs the four documented checks: signature (with passphrase), source address (PayFast's published ranges plus DNS), amount and merchant ID, and server confirmation (`/eng/query/validate` must answer `VALID`).
+   - **Yoco webhook** (`POST /payments/yoco/webhook`) checks the HMAC-SHA256 signature (`webhook-id.timestamp.body`, 3-minute tolerance), the checkout ID, the amount and the currency. The order page also asks Yoco's API directly if the webhook is late.
+4. On payment the buyer's order page (`/order/<private key>`) shows download buttons, and the same link is emailed. Downloads are counted (default 10) and expire (default 30 days). Both can be reset from **Orders**.
+
+Implementation notes:
+- **Processing order:** payment notification routes are mounted before the body parsers, so signatures are checked against the exact bytes received. `markPaid` is transactional and idempotent: duplicate notifications are harmless, and amount mismatches flag the order instead of paying it.
+- **Book files:** stored in Postgres (`book_files`), checked by content (PDF/EPUB magic bytes), never publicly addressable.
+- **Order links:** order access keys are random (192-bit). The DB stores a SHA-256 hash for lookup plus an encrypted copy, so the same link can be re-sent.
+- **Secrets:** payment keys and the SMTP password are entered in the back office and stored AES-256-GCM-encrypted with a key derived from `SESSION_SECRET`. They are never rendered back. **Changing `SESSION_SECRET` makes them unreadable; re-enter them afterwards.**
+- **Security policy:** the checkout pages' CSP `form-action` additionally allows `*.payfast.co.za` and `*.yoco.com`; all other pages stay `'self'`.
+- **What was checked against the real providers:** the PayFast payment form and signature were submitted to PayFast's sandbox and accepted, including special characters. Note that PayFast's shared sandbox merchant (10000100) has **no** passphrase, despite the docs listing one. ITN and Yoco flows are covered by automated tests with simulated provider responses. Do one real test purchase in sandbox/test mode after deploying (it's in the Launch guide).
+
+## Email (SMTP, no third-party service)
+
+The app sends download links, sale alerts, password-reset links and test emails through the SMTP server configured in **Back office → Email** (Nodemailer, STARTTLS or TLS). The **Send a test email** button shows a readable error if anything is wrong.
+
+> **Railway blocks outbound SMTP on the Free, Trial and Hobby plans; it is only available on Pro and above** (Railway docs, "Outbound networking"). Upgrade to Pro and redeploy before relying on email. Otherwise buyers won't receive their link by email, although the order page still shows the downloads.
+
+With email set up, **"Forgotten your password?"** on the login page sends a one-hour, single-use reset link.
+
 ## What can be changed where
 
 | Change | Where |
@@ -65,6 +92,12 @@ test/                    unit + integration tests (real PostgreSQL)
 | Facebook, Instagram, contact email | Back office → Settings → Contact & social |
 | Statistics on/off, how long they are kept | Back office → Settings → Visitor statistics |
 | Who can log in, password resets | Back office → Users |
+| Stores (Payhip, Amazon, Apple, …), order, notes | Back office → Where to buy |
+| Direct sales on/off, price, download limits, seller details, refund policy | Back office → Payments |
+| PayFast / Yoco keys (with setup guides) | Back office → Payments |
+| Email server (with setup guide), sale alerts | Back office → Email |
+| The PDF/EPUB buyers receive | Back office → Book files |
+| Orders: resend link, reset downloads, refund | Back office → Orders |
 | Long-form page text ("Meet Tanya", "Her journey" timeline, book blurb, kidney-failure guide) | Code: `views/index.ejs`, `views/kidney-failure.ejs` (developer) |
 | Database, session secret, first admin | Railway variables (developer, once) |
 
@@ -79,7 +112,7 @@ Copy `.env.example` to `.env` for local development.
 | Variable | Required | Notes |
 |---|---|---|
 | `DATABASE_URL` | Yes | Postgres connection string. On Railway: reference `${{Postgres.DATABASE_URL}}`. Add `?sslmode=require` only if your database requires SSL (e.g. connecting over the public internet). |
-| `SESSION_SECRET` | Yes | At least 32 characters; use 48+ random characters. Changing it logs everyone out. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `SESSION_SECRET` | Yes | At least 32 characters; use 48+ random characters. **Set once and keep it**: changing it logs everyone out and makes the encrypted payment keys and SMTP password unreadable (re-enter them in the back office). Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
 | `NODE_ENV` | Yes on Railway | `production`: secure cookies, HTTPS upgrade, caching. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Recommended | Create the first back-office account **only when the database has no accounts**; otherwise ignored. The password must be 12+ characters, and the owner is forced to change it at first login, after which this value no longer logs anyone in. Safe to leave set permanently; if the database is ever restored empty, it recreates a login. Either can be removed without affecting startup. |
 | `PORT` | No | Railway sets it. Defaults to 3000. |

@@ -12,23 +12,39 @@ function ensureToken(req) {
   return req.session.csrfToken;
 }
 
+function tokenMatches(req) {
+  const sent = req.get('x-csrf-token') || req.body?._csrf || '';
+  const expected = req.session.csrfToken;
+  return (
+    typeof sent === 'string' &&
+    typeof expected === 'string' &&
+    sent.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected))
+  );
+}
+
+function csrfError() {
+  const err = new Error('Invalid or missing security token. Please reload the page and try again.');
+  err.status = 403;
+  return err;
+}
+
 function csrfProtection(req, res, next) {
   if (!req.session) return next(new Error('Session middleware must run before CSRF protection'));
   res.locals.csrfToken = ensureToken(req);
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-
-  const sent = req.get('x-csrf-token') || req.body?._csrf || '';
-  const expected = req.session.csrfToken;
-  const ok =
-    typeof sent === 'string' &&
-    sent.length === expected.length &&
-    crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected));
-  if (!ok) {
-    const err = new Error('Invalid or missing security token. Please reload the page and try again.');
-    err.status = 403;
-    return next(err);
+  // Multipart (file upload) bodies aren't parsed yet. Without a header token,
+  // the upload route MUST call requireCsrfAfterUpload(req) once parsed.
+  if (req.is('multipart/form-data') && !req.get('x-csrf-token')) {
+    req.csrfDeferred = true;
+    return next();
   }
-  return next();
+  return tokenMatches(req) ? next() : next(csrfError());
 }
 
-module.exports = { csrfProtection };
+/** For multipart routes: verifies the token from the parsed form fields. Throws 403. */
+function requireCsrfAfterUpload(req) {
+  if (!tokenMatches(req)) throw csrfError();
+}
+
+module.exports = { csrfProtection, requireCsrfAfterUpload };

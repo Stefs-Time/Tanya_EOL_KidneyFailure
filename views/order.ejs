@@ -1,0 +1,56 @@
+<%- include('partials/head', { title: 'Your order' }) %>
+<%- include('partials/nav') %>
+<% const denied = currentQuery.denied; %>
+  <main id="main">
+    <header class="page-header">
+      <div class="container">
+        <span class="eyebrow">Order <%= order.reference %></span>
+        <% if (order.status === 'paid') { %>
+        <h1>Thank you<%= order.name ? ', ' + order.name.split(' ')[0] : '' %>!</h1>
+        <p class="lede mb-0">Your copy of <cite><%= settings.book_title %></cite> is ready. We’ve also emailed this link to <strong><%= order.email %></strong>.</p>
+        <% } else if (order.status === 'pending' && (cancelled || failed)) { %>
+        <h1><%= cancelled ? 'Payment cancelled' : 'Payment didn’t go through' %></h1>
+        <p class="lede mb-0">You haven’t been charged. You can try again whenever you’re ready.</p>
+        <% } else if (order.status === 'pending') { %>
+        <h1>Confirming your payment…</h1>
+        <p class="lede mb-0">This usually takes a few seconds. This page refreshes by itself.</p>
+        <% } else if (order.status === 'refunded') { %>
+        <h1>This order was refunded</h1>
+        <p class="lede mb-0">The download link is no longer active.</p>
+        <% } else { %>
+        <h1>This order wasn’t completed</h1>
+        <p class="lede mb-0">You haven’t been charged.</p>
+        <% } %>
+      </div>
+    </header>
+    <section class="section-tight">
+      <div class="container">
+        <div class="measure-wide">
+          <% if (order.status === 'paid') { %>
+            <% if (denied === 'limit') { %><div class="alert alert-warning">This order has used all its downloads. Please reply to your order email and we’ll send a fresh link.</div><% } %>
+            <% if (denied === 'expired' || (order.expires_at && new Date(order.expires_at) < new Date())) { %><div class="alert alert-warning">This download link has expired. Please reply to your order email and we’ll send a fresh one.</div><% } %>
+            <div class="download-list">
+              <% for (const f of files) { %>
+              <a class="store-card" href="/order/<%= key %>/file/<%= f.kind %>" rel="nofollow">
+                <span class="store-card-text"><strong>Download the <%= f.label %></strong><span class="store-note"><%= f.kind === 'pdf' ? 'Best for phones, tablets and computers.' : 'Best for e-readers: Kobo, Apple Books, Google Play Books, and Kindle via Send to Kindle.' %> · <%= Math.round(f.byte_size / 1024 / 1024 * 10) / 10 %> MB</span></span>
+                <span class="store-go" aria-hidden="true">Download ↓</span>
+              </a>
+              <% } %>
+            </div>
+            <p class="small text-soft mt-3"><%= remaining %> of <%= order.download_limit %> downloads left · link valid until <%= h.formatDate(order.expires_at) %>. Please keep this link private.</p>
+          <% } else if (order.status === 'pending' && (cancelled || failed)) { %>
+            <a class="btn btn-grace btn-lg" href="/buy/direct">Try again</a>
+          <% } else if (order.status === 'pending') { %>
+            <div class="d-flex align-items-center gap-3"><div class="spinner-border text-secondary" role="status" aria-hidden="true"></div><span>Waiting for confirmation from <%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %>…</span></div>
+            <% if (waitingLong) { %><div class="alert alert-info mt-4">This is taking longer than usual. If you were charged, your download link will be emailed to <strong><%= order.email %></strong> as soon as the payment is confirmed. Questions? <% if (settings.contact_email) { %>Email <a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a> and quote <strong><%= order.reference %></strong>.<% } else { %>Quote order <strong><%= order.reference %></strong>.<% } %></div><% } %>
+          <% } %>
+          <dl class="order-facts mt-4">
+            <div><dt>Order</dt><dd><%= order.reference %></dd></div>
+            <div><dt>Amount</dt><dd><%= priceLabel %></dd></div>
+            <div><dt>Paid with</dt><dd><%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %><%= order.gateway_mode === 'test' ? ' (test)' : '' %></dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+<%- include('partials/footer') %>

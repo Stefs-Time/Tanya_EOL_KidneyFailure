@@ -1,0 +1,33 @@
+<%- include('partials/top', { pageTitle: 'Book files' }) %>
+      <h1 class="admin-title">Book files</h1>
+      <p class="text-soft measure-wide">The files buyers download when they buy directly from this website. They are stored privately: only someone with a paid order’s link can download them. Uploading a new version replaces the old one for everyone, including past buyers.</p>
+      <div class="row g-4">
+        <% for (const [kind, info] of Object.entries(kinds)) { const f = files.find((x) => x.kind === kind); %>
+        <div class="col-md-6">
+          <section class="admin-card h-100" aria-labelledby="bf-<%= kind %>">
+            <h2 class="admin-card-title" id="bf-<%= kind %>"><%= info.label %><%= kind === 'pdf' ? ' (required)' : ' (recommended)' %></h2>
+            <% if (f) { %>
+            <p class="mb-1"><span class="badge text-bg-success">Uploaded</span> <%= f.filename %></p>
+            <p class="small text-soft"><%= Math.round(f.byte_size / 1024 / 1024 * 10) / 10 %> MB · <%= h.formatDateTime(f.uploaded_at) %></p>
+            <% } else { %>
+            <p class="small text-soft">Not uploaded yet.<%= kind === 'epub' ? ' Without it, buyers only get the PDF.' : '' %></p>
+            <% } %>
+          </section>
+        </div>
+        <% } %>
+      </div>
+      <section class="admin-card mt-4" aria-labelledby="bf-upload">
+        <h2 class="admin-card-title" id="bf-upload">Upload a file</h2>
+        <form method="post" action="/admin/book-files" enctype="multipart/form-data" class="row g-2 align-items-end">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="col-sm-8"><label class="form-label" for="bf-file">PDF or EPUB (up to 60 MB)</label><input class="form-control" id="bf-file" name="file" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" required></div>
+          <div class="col-sm-4"><button class="btn btn-grace w-100">Upload</button></div>
+        </form>
+        <p class="small text-soft mt-2 mb-0">The website checks the file really is a PDF or EPUB, whatever its name.</p>
+      </section>
+      <% for (const f of files) { %>
+      <form method="post" action="/admin/book-files/<%= f.kind %>/delete" class="d-inline-block mt-3 me-2" data-confirm="Remove the <%= kinds[f.kind].label %>? Buyers won’t be able to download it until a new one is uploaded.">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-sm btn-outline-danger">Remove <%= kinds[f.kind].label %></button>
+      </form>
+      <% } %>
+<%- include('partials/bottom') %>

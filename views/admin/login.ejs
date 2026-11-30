@@ -4,6 +4,7 @@
       <h1 class="h3">Back office</h1>
       <p class="text-soft">Log in to manage <%= settings.author_name %>’s website.</p>
       <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
+      <% if (locals.notice) { %><div class="alert alert-success" role="status"><%= notice %></div><% } %>
       <form method="post" action="/admin/login" novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="mb-3">
@@ -16,6 +17,6 @@
         </div>
         <button class="btn btn-grace btn-lg w-100">Log in</button>
       </form>
-      <p class="small text-soft mt-4 mb-0">Forgotten your password? Ask another back-office user to reset it under Users.</p>
+      <p class="small text-soft mt-4 mb-0"><a href="/admin/forgot">Forgotten your password?</a></p>
     </div>
 <%- include('partials/bottom') %>

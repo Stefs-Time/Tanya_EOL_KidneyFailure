@@ -7,14 +7,20 @@ const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 
 const { createSettingsStore } = require('./settings/store');
+const { createSecretBox } = require('./lib/secrets');
 const { createAnalytics } = require('./analytics');
 const { createPostsRepo } = require('./repos/posts');
 const { createMediaRepo } = require('./repos/media');
 const { createUsersRepo } = require('./repos/users');
 const { createStoresRepo } = require('./repos/stores');
+const { createBookFilesRepo } = require('./repos/book-files');
+const { createMailer } = require('./mail/mailer');
+const { createOrderService, directSalesBlockers, activeGateways } = require('./orders/service');
 const viewHelpers = require('./views/helpers');
 const publicRoutes = require('./routes/public');
 const apiRoutes = require('./routes/api');
+const shopRoutes = require('./routes/shop');
+const paymentWebhookRoutes = require('./routes/payment-webhooks');
 const adminRoutes = require('./routes/admin');
 
 const ROOT = path.join(__dirname, '..');
@@ -27,15 +33,35 @@ function createApp({ config, pool }) {
   const app = express();
   const isProd = config.isProd;
 
-  const settings = createSettingsStore(pool);
+  const secretBox = createSecretBox(config.sessionSecret);
+  const settings = createSettingsStore(pool, secretBox);
   const repos = {
     posts: createPostsRepo(pool),
     media: createMediaRepo(pool),
     users: createUsersRepo(pool),
     stores: createStoresRepo(pool),
   };
+  repos.bookFiles = createBookFilesRepo(pool);
   const analytics = createAnalytics(pool, { getSettings: () => settings.getAll() });
-  const ctx = { config, pool, settings, repos, analytics };
+  const mailer = createMailer({ settings });
+  const orders = createOrderService({ pool, settings, mailer, secretBox });
+
+  // Whether "Buy direct" can be offered, cached briefly (several queries).
+  let directCache = { at: 0, value: null };
+  const direct = {
+    async status() {
+      if (directCache.value && Date.now() - directCache.at < 30_000) return directCache.value;
+      const s = await settings.getAll();
+      const blockers = await directSalesBlockers({ settings, bookFiles: repos.bookFiles, mailer });
+      const value = { live: s.direct_enabled === true && blockers.length === 0, blockers, gateways: await activeGateways(settings) };
+      directCache = { at: Date.now(), value };
+      return value;
+    },
+    invalidate() {
+      directCache = { at: 0, value: null };
+    },
+  };
+  const ctx = { config, pool, settings, repos, analytics, mailer, orders, secretBox, direct };
 
   app.disable('x-powered-by');
   // Railway terminates TLS at its proxy; trust one hop so req.secure and req.ip are correct.
@@ -102,6 +128,10 @@ function createApp({ config, pool }) {
     }),
   );
 
+  // Payment notifications need the exact raw body for signature checks, so
+  // they are mounted before the general form parser.
+  app.use('/payments', paymentWebhookRoutes(ctx));
+
   app.use(express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 200 }));
 
   // Settings and helpers for every view.
@@ -110,11 +140,16 @@ function createApp({ config, pool }) {
       res.locals.settings = await settings.getAll();
       // "Buy" buttons: straight to the store when there is only one,
       // otherwise to the "Choose where to buy" page.
-      const stores = await repos.stores.enabled();
+      const s = res.locals.settings;
+      const directStatus = await direct.status();
+      const stores = [...(await repos.stores.enabled())];
+      if (directStatus.live) {
+        stores.unshift({ store: 'direct', label: s.direct_label, url: '/buy/direct', note: s.direct_note, format: s.book_format, internal: true });
+      }
       res.locals.stores = stores;
       res.locals.buy =
         stores.length === 1
-          ? { href: stores[0].url, external: true, store: stores[0].store }
+          ? { href: stores[0].url, external: !stores[0].internal, store: stores[0].store }
           : { href: '/buy', external: false, store: null };
       res.locals.h = viewHelpers;
       res.locals.currentPath = req.path;
@@ -129,6 +164,7 @@ function createApp({ config, pool }) {
   app.use(analytics.pageViewMiddleware());
 
   app.use('/api', apiRoutes(ctx));
+  app.use('/', shopRoutes(ctx));
   app.use('/admin', adminRoutes(ctx));
   app.use('/', publicRoutes(ctx));
 

@@ -142,9 +142,9 @@
             <p class="fw-semibold mb-2">Choose where to buy:</p>
             <div class="store-buttons">
               <% for (const st of stores) { %>
-              <a class="store-btn" href="<%= st.url %>" rel="noopener" target="_blank" data-track="buy" data-store="<%= st.store %>">
+              <a class="store-btn" <%- h.storeAttrs(st) %>>
                 <strong><%= st.label %></strong><% if (st.format) { %><span><%= st.format %></span><% } %>
-                <span class="visually-hidden"> (opens in a new tab)</span>
+                <% if (!st.internal) { %><span class="visually-hidden"> (opens in a new tab)</span><% } %>
               </a>
               <% } %>
             </div>

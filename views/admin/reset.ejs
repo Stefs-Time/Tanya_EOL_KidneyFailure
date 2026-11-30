@@ -1,0 +1,23 @@
+<%- include('partials/top', { pageTitle: 'Choose a new password' }) %>
+    <div class="auth-card">
+      <h1 class="h3">Choose a new password</h1>
+      <% if (!valid) { %>
+      <p class="text-soft">This reset link has expired or was already used.</p>
+      <a class="btn btn-grace" href="/admin/forgot">Send a new link</a>
+      <% } else { %>
+      <p class="text-soft">For <strong><%= email %></strong>. Use at least 12 characters; a short sentence works well.</p>
+      <form method="post" action="/admin/reset/<%= token %>" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="text" name="username" value="<%= email %>" autocomplete="username" class="d-none" readonly>
+        <% for (const [name, label] of [['new_password', 'New password'], ['confirm_password', 'New password again']]) { %>
+        <div class="mb-3">
+          <label class="form-label" for="<%= name %>"><%= label %></label>
+          <input class="form-control form-control-lg<%= errors[name] ? ' is-invalid' : '' %>" id="<%= name %>" name="<%= name %>" type="password" autocomplete="new-password" required>
+          <% if (errors[name]) { %><div class="invalid-feedback d-block"><%= errors[name] %></div><% } %>
+        </div>
+        <% } %>
+        <button class="btn btn-grace btn-lg w-100">Save new password</button>
+      </form>
+      <% } %>
+    </div>
+<%- include('partials/bottom') %>

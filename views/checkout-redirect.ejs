@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-ZA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Taking you to <%= providerName %>…</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <main class="redirect-page">
+    <div class="text-center">
+      <div class="spinner-border text-secondary mb-3" role="status" aria-hidden="true"></div>
+      <h1 class="h3">Taking you to <%= providerName %>’s secure payment page…</h1>
+      <form method="post" action="<%= payForm.action %>" id="pay-form">
+        <% for (const [name, value] of payForm.fields) { %><input type="hidden" name="<%= name %>" value="<%= value %>">
+        <% } %>
+        <p class="text-soft">If nothing happens, press the button.</p>
+        <button class="btn btn-grace btn-lg">Continue to <%= providerName %></button>
+      </form>
+    </div>
+  </main>
+  <script src="/js/checkout.js" defer></script>
+</body>
+</html>

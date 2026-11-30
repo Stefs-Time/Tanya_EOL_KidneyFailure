@@ -45,4 +45,10 @@ function buyAttrs(buy) {
   return `href="${escapeHtml(buy.href)}" rel="noopener" target="_blank" data-track="buy" data-store="${escapeHtml(buy.store)}"`;
 }
 
-module.exports = { buyAttrs, escapeHtml, emphasiseLast, boldPhrase, formatDate, formatDateTime, isoDate, number, host };
+/** Attributes for a store link in a list (internal "Buy direct" stays in the tab). */
+function storeAttrs(st) {
+  if (st.internal) return `href="${escapeHtml(st.url)}" data-track-internal="direct"`;
+  return `href="${escapeHtml(st.url)}" rel="noopener" target="_blank" data-track="buy" data-store="${escapeHtml(st.store)}"`;
+}
+
+module.exports = { storeAttrs, buyAttrs, escapeHtml, emphasiseLast, boldPhrase, formatDate, formatDateTime, isoDate, number, host };

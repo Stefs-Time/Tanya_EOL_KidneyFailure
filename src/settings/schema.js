@@ -10,13 +10,19 @@
  */
 
 const GROUPS = [
-  { id: 'site', title: 'Website', help: 'How the site introduces itself, in browser tabs, search results and link previews.' },
-  { id: 'home', title: 'Homepage', help: 'The words visitors see first.' },
-  { id: 'book', title: 'The book', help: 'Details shown wherever the book is mentioned. Where people can buy it is managed under Where to buy.' },
-  { id: 'campaign', title: 'Fundraising campaign', help: 'The BackaBuddy campaign section on the homepage.' },
-  { id: 'social', title: 'Contact & social', help: 'Links shown in the footer. Leave blank to hide.' },
-  { id: 'journal', title: 'Journal', help: 'How journal posts are listed and the book box shown on excerpt posts.' },
-  { id: 'analytics', title: 'Visitor statistics', help: 'Cookie-free statistics. No personal information or IP addresses are stored.' },
+  // page: which back-office screen shows the group (general = Settings).
+  { id: 'site', page: 'general', title: 'Website', help: 'How the site introduces itself, in browser tabs, search results and link previews.' },
+  { id: 'home', page: 'general', title: 'Homepage', help: 'The words visitors see first.' },
+  { id: 'book', page: 'general', title: 'The book', help: 'Details shown wherever the book is mentioned. Where people can buy it is managed under Where to buy.' },
+  { id: 'campaign', page: 'general', title: 'Fundraising campaign', help: 'The BackaBuddy campaign section on the homepage.' },
+  { id: 'social', page: 'general', title: 'Contact & social', help: 'Links shown in the footer. Leave blank to hide.' },
+  { id: 'journal', page: 'general', title: 'Journal', help: 'How journal posts are listed and the book box shown on excerpt posts.' },
+  { id: 'analytics', page: 'general', title: 'Visitor statistics', help: 'Cookie-free statistics. No personal information or IP addresses are stored.' },
+  { id: 'sales', page: 'payments', title: 'Selling directly', help: 'Sell the PDF and EPUB from this website. Buyers pay with PayFast or Yoco and get a private download link straight away, by email too.' },
+  { id: 'seller', page: 'payments', title: 'Seller details', help: 'South African law for online sales (the ECT Act) expects these details to be shown to buyers. They appear on the Terms of sale page.' },
+  { id: 'payfast', page: 'payments', title: 'PayFast', help: 'Card, instant EFT, SnapScan and more. See the setup guide on this page.' },
+  { id: 'yoco', page: 'payments', title: 'Yoco', help: 'Card payments. See the setup guide on this page.' },
+  { id: 'email', page: 'email', title: 'Email server (SMTP)', help: 'The website sends emails itself through this mail server: download links to buyers, sale alerts and password resets.' },
 ];
 
 const SETTINGS = [
@@ -59,6 +65,44 @@ const SETTINGS = [
   // Analytics
   { key: 'analytics_enabled', group: 'analytics', type: 'boolean', label: 'Collect visitor statistics', default: true },
   { key: 'analytics_retention_days', group: 'analytics', type: 'number', label: 'Keep statistics for (days)', default: 400, min: 30, max: 1100, help: 'Older statistics are deleted automatically.' },
+
+  // Direct sales
+  { key: 'direct_enabled', group: 'sales', type: 'boolean', label: 'Sell directly from this website', default: false, help: 'Can only be switched on once a payment provider, the email server and the book files are set up.' },
+  { key: 'direct_label', group: 'sales', type: 'text', label: 'Name shown to buyers', default: 'Buy direct from Tanya', max: 60 },
+  { key: 'direct_note', group: 'sales', type: 'textarea', label: 'Short note shown to buyers', default: 'Pay securely by card or instant EFT and download the PDF and EPUB straight away. The most direct way to support Tanya.', max: 200 },
+  { key: 'direct_price', group: 'sales', type: 'money', label: 'Price in rand', default: 15000, help: 'What buyers pay here, e.g. 150 or 149.99.' },
+  { key: 'download_limit', group: 'sales', type: 'number', label: 'Downloads allowed per purchase', default: 10, min: 1, max: 50, help: 'Counts each file download. Generous enough for several devices, but limits sharing.' },
+  { key: 'download_days', group: 'sales', type: 'number', label: 'Download link works for (days)', default: 30, min: 1, max: 365, help: 'You can always send a buyer a fresh link from Orders.' },
+
+  // Seller details (ECT Act section 43)
+  { key: 'seller_name', group: 'seller', type: 'text', label: 'Seller name', default: 'Tanya Druez', max: 120, help: 'Your full name, or your business name if you trade as a business.' },
+  { key: 'seller_address', group: 'seller', type: 'textarea', label: 'Physical address for legal notices', default: '', max: 300, help: 'Required by the ECT Act for online sellers. Shown only on the Terms of sale page.' },
+  { key: 'seller_phone', group: 'seller', type: 'text', label: 'Phone number (optional)', default: '', max: 40 },
+  { key: 'refund_policy', group: 'seller', type: 'textarea', label: 'Refund policy', default: 'Because the book is a digital download that is available immediately, purchases are not normally refundable once a file has been downloaded. If a download doesn’t work, or you were charged twice, email us and we will put it right or refund you.', max: 1500 },
+
+  // PayFast
+  { key: 'payfast_enabled', group: 'payfast', type: 'boolean', label: 'Offer PayFast at checkout', default: false },
+  { key: 'payfast_mode', group: 'payfast', type: 'select', label: 'Mode', default: 'sandbox', options: [['sandbox', 'Testing (sandbox): no real money'], ['live', 'Live: real payments']], help: 'Test with sandbox first, then switch to Live with your live details.' },
+  { key: 'payfast_merchant_id', group: 'payfast', type: 'text', label: 'Merchant ID', default: '', max: 20, pattern: /^\d{5,12}$/, patternError: 'The Merchant ID is a number, e.g. 10000100.' },
+  { key: 'payfast_merchant_key', group: 'payfast', type: 'secret', label: 'Merchant Key', max: 40, pattern: /^[a-z0-9]{10,20}$/i, patternError: 'The Merchant Key is a short code of letters and numbers.' },
+  { key: 'payfast_passphrase', group: 'payfast', type: 'secret', label: 'Salt Passphrase', max: 100, help: 'Must match the passphrase set in your PayFast dashboard exactly (leave empty if none is set there). Strongly recommended for your live account.' },
+
+  // Yoco
+  { key: 'yoco_enabled', group: 'yoco', type: 'boolean', label: 'Offer Yoco at checkout', default: false },
+  { key: 'yoco_secret_key', group: 'yoco', type: 'secret', label: 'Secret key', max: 200, pattern: /^sk_(test|live)_[A-Za-z0-9_]+$/, patternError: 'Yoco secret keys start with sk_test_ or sk_live_.', help: 'sk_test_… for testing, sk_live_… for real payments.' },
+
+  // Set by the “Connect” button on the Payments page; never typed in.
+  { key: 'yoco_webhook_secret', group: 'yoco', type: 'secret', label: 'Webhook secret', max: 300, hidden: true },
+
+  // Email
+  { key: 'smtp_host', group: 'email', type: 'text', label: 'Mail server (SMTP host)', default: '', max: 200, pattern: /^[a-z0-9.-]+$/i, patternError: 'Enter just the server name, e.g. mail.yourdomain.co.za', help: 'From your email host, e.g. mail.yourdomain.co.za' },
+  { key: 'smtp_port', group: 'email', type: 'number', label: 'Port', default: 587, min: 1, max: 65535, help: 'Usually 587 (STARTTLS) or 465 (SSL/TLS).' },
+  { key: 'smtp_security', group: 'email', type: 'select', label: 'Security', default: 'starttls', options: [['starttls', 'STARTTLS (usually port 587)'], ['tls', 'SSL/TLS (usually port 465)'], ['none', 'None (not recommended)']] },
+  { key: 'smtp_user', group: 'email', type: 'text', label: 'Username', default: '', max: 200, help: 'Usually the full email address.' },
+  { key: 'smtp_password', group: 'email', type: 'secret', label: 'Password', max: 300 },
+  { key: 'mail_from_name', group: 'email', type: 'text', label: 'Send emails as (name)', default: 'Tanya Druez', max: 80 },
+  { key: 'mail_from_email', group: 'email', type: 'email', label: 'Send emails from (address)', default: '', max: 200, help: 'Must be an address your mail server is allowed to send from.' },
+  { key: 'sales_notify_email', group: 'email', type: 'email', label: 'Send sale alerts to', default: '', max: 200, help: 'Gets an email for every direct sale. Leave blank for none.' },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
@@ -71,6 +115,27 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 function coerce(def, raw) {
   if (def.type === 'boolean') return { value: raw === 'on' || raw === 'true' || raw === true };
+
+  if (def.type === 'secret') {
+    // Blank means "keep the saved value"; secrets are never shown back.
+    const str = typeof raw === 'string' ? raw.trim() : '';
+    if (str === '') return { keep: true };
+    if (str.length > def.max) return { error: `Keep this under ${def.max} characters.` };
+    if (def.pattern && !def.pattern.test(str)) return { error: def.patternError };
+    return { value: str };
+  }
+
+  if (def.type === 'select') {
+    return def.options.some(([v]) => v === raw) ? { value: raw } : { error: 'Choose one of the options.' };
+  }
+
+  if (def.type === 'money') {
+    const str = typeof raw === 'string' ? raw.trim().replace(/^R\s*/i, '').replace(/\s/g, '') : '';
+    if (!/^\d{1,6}([.,]\d{1,2})?$/.test(str)) return { error: 'Enter an amount in rand, e.g. 150 or 149.99.' };
+    const cents = Math.round(Number(str.replace(',', '.')) * 100);
+    if (cents < 500) return { error: 'The minimum is R5.' };
+    return { value: cents };
+  }
 
   const str = typeof raw === 'string' ? raw.trim() : '';
 
@@ -101,6 +166,8 @@ function coerce(def, raw) {
     return { value: str.toLowerCase() };
   }
 
+  if (str !== '' && def.pattern && !def.pattern.test(str)) return { error: def.patternError };
+
   // text / textarea: required unless the default is blank.
   if (str === '' && def.default !== '' && def.key !== 'campaign_goal') {
     return { error: 'This can’t be empty.' };
@@ -108,4 +175,12 @@ function coerce(def, raw) {
   return { value: def.type === 'text' ? str.replace(/\s+/g, ' ') : str.replace(/\r\n/g, '\n') };
 }
 
-module.exports = { GROUPS, SETTINGS, BY_KEY, coerce };
+const SECRET_KEYS = new Set(SETTINGS.filter((s) => s.type === 'secret').map((s) => s.key));
+
+/** Rand display for cents, e.g. 15000 -> "R150", 14999 -> "R149.99". */
+function formatRand(cents) {
+  const r = cents / 100;
+  return `R${Number.isInteger(r) ? r : r.toFixed(2)}`;
+}
+
+module.exports = { GROUPS, SETTINGS, BY_KEY, SECRET_KEYS, coerce, formatRand };

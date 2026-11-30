@@ -23,14 +23,14 @@
         <ul class="store-list">
           <% for (const st of stores) { %>
           <li>
-            <a class="store-card" href="<%= st.url %>" rel="noopener" target="_blank" data-track="buy" data-store="<%= st.store %>">
+            <a class="store-card" <%- h.storeAttrs(st) %>>
               <span class="store-card-text">
                 <strong><%= st.label %></strong>
                 <% if (st.format) { %><span class="store-format"><%= st.format %></span><% } %>
                 <% if (st.note) { %><span class="store-note"><%= st.note %></span><% } %>
               </span>
-              <span class="store-go" aria-hidden="true">Go to store ↗</span>
-              <span class="visually-hidden"> (opens in a new tab)</span>
+              <span class="store-go" aria-hidden="true"><%= st.internal ? 'Buy now →' : 'Go to store ↗' %></span>
+              <% if (!st.internal) { %><span class="visually-hidden"> (opens in a new tab)</span><% } %>
             </a>
           </li>
           <% } %>

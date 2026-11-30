@@ -1,0 +1,44 @@
+<% for (const g of groups) { %>
+<section class="admin-card mb-4" id="group-<%= g.id %>" aria-labelledby="gt-<%= g.id %>">
+  <h2 class="admin-card-title" id="gt-<%= g.id %>"><%= g.title %></h2>
+  <p class="small text-soft"><%= g.help %></p>
+  <% if (locals.guides && guides[g.id]) { %><%- guides[g.id] %><% } %>
+  <% for (const d of defs.filter((x) => x.group === g.id)) {
+       const v = values[d.key]; const bad = errors[d.key]; const id = 's-' + d.key; %>
+  <div class="mb-3">
+    <% if (d.type === 'boolean') { %>
+    <div class="form-check form-switch">
+      <input class="form-check-input<%= bad ? ' is-invalid' : '' %>" type="checkbox" role="switch" id="<%= id %>" name="<%= d.key %>"<%= (v === true || v === 'on') ? ' checked' : '' %>>
+      <label class="form-check-label" for="<%= id %>"><%= d.label %></label>
+    </div>
+    <% } else { %>
+    <label class="form-label" for="<%= id %>"><%= d.label %></label>
+    <% if (d.type === 'textarea') { %>
+    <textarea class="form-control<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>" rows="3" maxlength="<%= d.max %>"><%= v %></textarea>
+    <% } else if (d.type === 'select') { %>
+    <select class="form-select<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>">
+      <% for (const [ov, ol] of d.options) { %><option value="<%= ov %>"<%= v === ov ? ' selected' : '' %>><%= ol %></option><% } %>
+    </select>
+    <% } else if (d.type === 'secret') { %>
+    <input class="form-control<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>" type="password" autocomplete="new-password" spellcheck="false"
+      placeholder="<%= v === true ? '•••••••• saved. Type a new value to replace it' : 'Not set' %>">
+    <% if (v === true) { %>
+    <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="<%= id %>-clear" name="<%= d.key %>__clear"><label class="form-check-label small" for="<%= id %>-clear">Remove the saved value</label></div>
+    <% } %>
+    <% } else if (d.type === 'money') { %>
+    <div class="input-group money-input"><span class="input-group-text">R</span>
+      <input class="form-control<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>" inputmode="decimal" value="<%= typeof v === 'number' ? (Number.isInteger(v / 100) ? v / 100 : (v / 100).toFixed(2)) : v %>"></div>
+    <% } else { %>
+    <input class="form-control<%= bad ? ' is-invalid' : '' %>" id="<%= id %>" name="<%= d.key %>" value="<%= v %>"
+      type="<%= d.type === 'url' ? 'url' : d.type === 'email' ? 'email' : d.type === 'number' ? 'number' : 'text' %>"
+      <% if (d.type === 'number') { %>min="<%= d.min %>" max="<%= d.max %>" step="1" inputmode="numeric"<% } else { %>maxlength="<%= d.max %>"<% } %>
+      <% if (d.type === 'url') { %>placeholder="https://"<% } %>>
+    <% } %>
+    <% } %>
+    <% if (bad) { %><div class="invalid-feedback d-block"><%= bad %></div><% } %>
+    <% if (d.help) { %><div class="form-text"><%= d.help %></div><% } %>
+  </div>
+  <% } %>
+  <% if (locals.groupFooters && groupFooters[g.id]) { %><%- groupFooters[g.id] %><% } %>
+</section>
+<% } %>

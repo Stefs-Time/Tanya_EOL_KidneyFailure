@@ -41,6 +41,7 @@
         <div class="stat-tile"><span class="stat-label">Visitors</span><span class="stat-value"><%= h.number(stats.visitors) %></span><span class="stat-hint">unique per day</span></div>
         <div class="stat-tile"><span class="stat-label">Journal reads</span><span class="stat-value"><%= h.number(stats.reads) %></span><span class="stat-hint">read to the end</span></div>
         <div class="stat-tile"><span class="stat-label">Buy clicks</span><span class="stat-value"><%= h.number(stats.buyClicks) %></span><span class="stat-hint">went to a store</span></div>
+        <% if (directLive || sales.orders) { %><div class="stat-tile"><span class="stat-label">Direct sales</span><span class="stat-value"><%= h.number(sales.orders) %></span><span class="stat-hint"><%= salesLabel %> · <a href="/admin/orders?status=paid">orders</a></span></div><% } %>
         <div class="stat-tile"><span class="stat-label">Donate clicks</span><span class="stat-value"><%= h.number(stats.donateClicks) %></span><span class="stat-hint">went to BackaBuddy</span></div>
       </div>
 
