@@ -63,7 +63,7 @@ const SECTIONS = [
     items: [
       { key: 'email_tested', kind: 'manual', who: 'Owner', title: 'Email server set up and tested', how: 'Back office → Email: enter the details from your email host and press “Send a test email”. This ticks itself when the test succeeds.' },
       { key: 'book_files', kind: 'auto', who: 'Owner', title: 'Book PDF uploaded', how: 'Back office → Book files: upload the PDF (and EPUB) buyers will receive.' },
-      { key: 'gateway_ready', kind: 'auto', who: 'Owner', title: 'PayFast or Yoco connected', how: 'Back office → Payments: follow the PayFast or Yoco guide, enter the details, switch it on. For Yoco, press Connect.' },
+      { key: 'gateway_ready', kind: 'auto', who: 'Owner', title: 'A payment method set up (PayFast, Yoco or EFT)', how: 'Back office → Payments: follow the PayFast, Yoco or EFT guide, enter the details and switch it on. For Yoco, press Connect.' },
       { key: 'test_sale', kind: 'manual', who: 'Owner', title: 'Test purchase completed in test mode', how: 'With PayFast in sandbox mode or a Yoco sk_test_ key, buy the book on the website, check the download page and email, then check the order in Orders.' },
       { key: 'direct_live', kind: 'auto', who: 'Owner', title: 'Direct sales switched on', how: 'After a successful test purchase: in Back office → Payments, change PayFast to Live with your live details (and/or save the sk_live_ Yoco key and press Connect again), then switch on “Sell directly from this website”.' },
     ],
@@ -114,7 +114,7 @@ async function autoStatus({ req, config, settings, pool }) {
     contact_email: Boolean(settings.contact_email),
     published_post: posts[0].n > 0,
     book_files: files[0].n > 0,
-    gateway_ready: Boolean(payfastOk || yocoOk),
+    gateway_ready: Boolean(payfastOk || yocoOk || (settings.eft_enabled && settings.eft_account_number && settings.eft_branch_code)),
     direct_live: settings.direct_enabled === true,
   };
 }

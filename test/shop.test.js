@@ -75,6 +75,13 @@ const paymentsForm = (csrf, extra = {}) => ({
   payfast_passphrase: '',
   yoco_enabled: 'on',
   yoco_secret_key: '',
+  eft_account_holder: '',
+  eft_bank_name: '',
+  eft_account_number: '',
+  eft_branch_code: '',
+  eft_account_type: 'cheque',
+  eft_days: '5',
+  eft_note: 'Payments can take 1–2 working days.',
   ...extra,
 });
 
@@ -279,6 +286,83 @@ test('Yoco: if the webhook is late, the order page confirms with Yoco directly',
   await t.pool.query('UPDATE orders SET last_checked_at = NULL WHERE id = $1', [order.id]);
   assert.match(await (await get(`/order/${key}`)).text(), /Thank you, Zoë!/);
   assert.equal((await t.app.ctx.orders.findById(order.id)).status, 'paid');
+});
+
+test('EFT: bank details validated, then offered at checkout', async () => {
+  const csrf = await admin.csrf('/admin/payments');
+  const bad = await admin.request('/admin/payments', { method: 'POST', form: paymentsForm(csrf, { eft_enabled: 'on', eft_account_holder: 'T Druez', eft_bank_name: 'Capitec', eft_account_number: '12 34', eft_branch_code: '470010' }) });
+  assert.equal(bad.status, 422);
+  assert.match(bad.text, /digits only/);
+  const { page } = await adminPost('/admin/payments', paymentsForm(csrf, { eft_enabled: 'on', eft_account_holder: 'T Druez', eft_bank_name: 'Capitec', eft_account_number: '1234567890', eft_branch_code: '470010' }));
+  assert.match(flashOf(page.text), /Saved/);
+  const checkoutPage = await (await get('/buy/direct')).text();
+  assert.match(checkoutPage, /EFT \/ bank transfer/);
+  for (const path of ['/', '/buy', '/buy/direct', '/terms']) {
+    assert.ok(!(await (await get(path)).text()).includes('1234567890'), `bank account number shown publicly on ${path}`);
+  }
+});
+
+let eftOrder;
+test('EFT: order shows bank details and reference; nothing unlocks until approved', async () => {
+  const before = sent.length;
+  const res = await checkout('eft');
+  assert.equal(res.status, 303);
+  const key = /^\/order\/([A-Za-z0-9_-]+)$/.exec(res.headers.get('location'))[1];
+  const order = await t.app.ctx.orders.findByAccessKey(key);
+  eftOrder = { key, id: order.id, reference: order.reference };
+  assert.equal(order.gateway, 'eft');
+  assert.equal(order.status, 'pending');
+
+  const mails = sent.slice(before);
+  const buyerMail = mails.find((m) => m.to === 'buyer@example.com');
+  assert.ok(buyerMail.text.includes('Account number: 1234567890'));
+  assert.ok(buyerMail.text.includes(`Reference: ${order.reference}`));
+  assert.ok(mails.some((m) => m.to === 'owner@example.com' && m.subject.startsWith('EFT order waiting')));
+
+  const page = await get(`/order/${key}`);
+  assert.equal(page.headers.get('refresh'), null, 'EFT page does not auto-refresh');
+  const html = await page.text();
+  assert.match(html, /please make your EFT payment/);
+  assert.ok(html.includes('1234567890') && html.includes(order.reference));
+  const dl = await get(`/order/${key}/file/pdf`);
+  assert.equal(dl.status, 303, 'no download before approval');
+});
+
+test('EFT: only a logged-in owner can approve, with confirmation; buyer then gets the link', async () => {
+  const { id, key } = eftOrder;
+  const anon = await fetch(`${t.base}/admin/orders/${id}/approve-eft`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'confirm=yes' });
+  assert.ok([302, 403].includes(anon.status));
+  assert.equal((await t.app.ctx.orders.findById(id)).status, 'pending');
+
+  const csrf = await admin.csrf(`/admin/orders/${id}`);
+  const sentBefore = sent.length;
+  await adminPost(`/admin/orders/${id}/resend-eft`, { _csrf: csrf });
+  assert.equal(sent.length, sentBefore + 1, 'resend goes to the buyer only');
+  assert.equal(sent.at(-1).to, 'buyer@example.com');
+  assert.equal((await admin.request(`/admin/orders/${id}/approve-eft`, { method: 'POST', form: { _csrf: csrf } })).status, 400);
+  const before = sent.length;
+  const { page } = await adminPost(`/admin/orders/${id}/approve-eft`, { _csrf: csrf, confirm: 'yes' });
+  assert.match(flashOf(page.text), /Approved\. buyer@example\.com has been emailed/);
+  assert.equal((await t.app.ctx.orders.findById(id)).status, 'paid');
+  assert.ok(sent.slice(before).some((m) => m.to === 'buyer@example.com' && m.text.includes(`/order/${key}`)));
+  assert.equal((await get(`/order/${key}/file/pdf`)).status, 200);
+  assert.equal((await admin.request(`/admin/orders/${id}/approve-eft`, { method: 'POST', form: { _csrf: csrf, confirm: 'yes' } })).status, 400, 'no double approval');
+  const events = (await t.app.ctx.orders.events(id)).map((e) => e.kind);
+  assert.ok(events.includes('eft_approved') && events.includes('paid'));
+});
+
+test('EFT: unpaid orders are cancelled after the allowed days; late money can still be approved', async () => {
+  const res = await checkout('eft');
+  const key = /\/order\/([A-Za-z0-9_-]+)$/.exec(res.headers.get('location'))[1];
+  const order = await t.app.ctx.orders.findByAccessKey(key);
+  await t.pool.query(`UPDATE orders SET created_at = now() - interval '6 days' WHERE id = $1`, [order.id]);
+  assert.equal(await t.app.ctx.orders.cancelOverdueEft(), 1);
+  assert.equal((await t.app.ctx.orders.findById(order.id)).status, 'cancelled');
+  const csrf = await admin.csrf(`/admin/orders/${order.id}`);
+  await adminPost(`/admin/orders/${order.id}/approve-eft`, { _csrf: csrf, confirm: 'yes' });
+  assert.equal((await t.app.ctx.orders.findById(order.id)).status, 'paid');
+  const dash = await admin.request('/admin');
+  assert.ok(!/EFT orders? waiting/.test(dash.text), 'no banner when nothing is waiting');
 });
 
 test('checkout validation', async () => {

@@ -1,7 +1,7 @@
 <%- include('partials/top', { pageTitle: 'Payments' }) %>
-<% const guides = { payfast: include('guides/payfast'), yoco: include('guides/yoco') }; %>
+<% const guides = { payfast: include('guides/payfast'), yoco: include('guides/yoco'), eft: include('guides/eft') }; %>
       <h1 class="admin-title">Payments</h1>
-      <p class="text-soft measure-wide">Sell the book directly from this website. Buyers pay with PayFast or Yoco on their secure pages, and receive a private download link immediately and by email. Payhip and the other stores under <a href="/admin/stores">Where to buy</a> keep working alongside.</p>
+      <p class="text-soft measure-wide">Sell the book directly from this website. Buyers pay with PayFast or Yoco on their secure pages (instant download), or by EFT, which you approve once the money reflects. Payhip and the other stores under <a href="/admin/stores">Where to buy</a> keep working alongside.</p>
 
       <% if (values.direct_enabled === true && !blockers.length) { %>
       <div class="alert alert-success" role="status"><strong>Direct sales are live.</strong> “<%= values.direct_label %>” is shown on the Where to buy page.</div>
@@ -17,6 +17,7 @@
       <div class="alert alert-warning" role="status">This website address isn’t <code>https://</code> (<%= urls.origin %>). Set <a href="/admin/settings#group-site">Settings → Website address</a> to your public https address. Payment providers can only confirm payments to a secure address.</div>
       <% } %>
 
+      <% if (Object.keys(errors).length) { %><div class="alert alert-danger" role="alert">Some fields need fixing (highlighted below). Nothing has been saved yet.</div><% } %>
       <form method="post" action="/admin/payments" data-unsaved-warning novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <%- include('partials/settings-fields', { guides }) %>

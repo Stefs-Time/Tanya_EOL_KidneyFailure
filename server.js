@@ -36,9 +36,17 @@ async function main() {
   await bootstrapFirstAdmin(app, config);
 
   const purge = () => app.ctx.analytics.purgeOld().catch((err) => console.error('Statistics clean-up failed:', err.message));
+  const cancelOverdue = () =>
+    app.ctx.orders
+      .cancelOverdueEft()
+      .then((n) => n && console.log(`Cancelled ${n} unpaid EFT order(s)`))
+      .catch((err) => console.error('EFT clean-up failed:', err.message));
   purge();
+  cancelOverdue();
   const purgeTimer = setInterval(purge, 24 * 60 * 60 * 1000);
   purgeTimer.unref();
+  const eftTimer = setInterval(cancelOverdue, 60 * 60 * 1000);
+  eftTimer.unref();
 
   const server = app.listen(config.port, config.host, () => {
     console.log(`Site listening on http://${config.host}:${config.port} (${config.nodeEnv})`);
@@ -55,6 +63,7 @@ async function main() {
     shuttingDown = true;
     console.log(`${signal} received, shutting down`);
     clearInterval(purgeTimer);
+    clearInterval(eftTimer);
     setTimeout(() => process.exit(1), 10_000).unref();
     server.close(async (err) => {
       await pool.end().catch(() => {});

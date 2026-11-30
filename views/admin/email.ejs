@@ -2,6 +2,7 @@
 <% const guides = { email: include('guides/smtp') }; %>
       <h1 class="admin-title">Email</h1>
       <p class="text-soft measure-wide">How the website sends email: download links to buyers, sale alerts to you, and password-reset links. Everything goes through your own mail server; no outside email service is used.</p>
+      <% if (Object.keys(errors).length) { %><div class="alert alert-danger" role="alert">Some fields need fixing (highlighted below). Nothing has been saved yet.</div><% } %>
       <form method="post" action="/admin/email" data-unsaved-warning novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <%- include('partials/settings-fields', { guides }) %>

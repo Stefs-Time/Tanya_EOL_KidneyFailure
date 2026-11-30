@@ -87,13 +87,19 @@ module.exports = function shopRoutes(ctx) {
     if (Object.keys(errors).length) return renderCheckout(res, form, errors, 422);
 
     const origin = originOf(req, s);
-    if (!origin.startsWith('https://') && (form.gateway === 'yoco' || s.payfast_mode === 'live')) {
+    if (!origin.startsWith('https://') && (form.gateway === 'yoco' || (form.gateway === 'payfast' && s.payfast_mode === 'live'))) {
       // Providers must be able to reach us securely; misconfiguration, not the buyer's fault.
       console.error('Checkout blocked: set Settings → Website address to the https:// address.');
       return renderCheckout(res, form, { gateway: 'Payments aren’t available on this address right now. Please try again later.' }, 503);
     }
 
     const amountCents = s.direct_price;
+    if (form.gateway === 'eft') {
+      // Manual bank transfer: no provider involved; the owner approves it later.
+      const { order, accessKey } = await orders.create({ email: form.email, name: form.name, gateway: 'eft', mode: 'live', amountCents });
+      await orders.sendEftEmails(order.id, { fallbackOrigin: origin });
+      return res.redirect(303, `/order/${accessKey}`);
+    }
     if (form.gateway === 'payfast') {
       const { order, accessKey } = await orders.create({ email: form.email, name: form.name, gateway: 'payfast', mode: s.payfast_mode === 'live' ? 'live' : 'test', amountCents });
       const payForm = payfast.buildPaymentForm({
@@ -166,7 +172,7 @@ module.exports = function shopRoutes(ctx) {
 
     const files = order.status === 'paid' ? (await repos.bookFiles.list()).map((f) => ({ ...f, label: KINDS[f.kind].label })) : [];
     const ageMinutes = (Date.now() - new Date(order.created_at).getTime()) / 60000;
-    if (order.status === 'pending' && !req.query.cancelled && !req.query.failed) res.set('Refresh', '5');
+    if (order.status === 'pending' && order.gateway !== 'eft' && !req.query.cancelled && !req.query.failed) res.set('Refresh', '5');
     return res.render('order', {
       currentQuery: { denied: ['limit', 'expired', 'not_paid'].includes(req.query.denied) ? req.query.denied : null },
       order,

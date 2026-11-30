@@ -730,3 +730,11 @@ a { text-underline-offset: 0.2em; }
 .order-facts dt { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-soft); }
 .order-facts dd { margin: 0; font-weight: 700; color: var(--plum); }
 @media (max-width: 480px) { .order-facts { grid-template-columns: 1fr; } }
+.bank-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.25rem 1.5rem; box-shadow: var(--shadow-soft); }
+.bank-card dl { margin: 0; display: grid; gap: 0.5rem; }
+.bank-card dl > div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dashed var(--line); padding-bottom: 0.5rem; }
+.bank-card dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.bank-card dt { font-weight: 400; color: var(--ink-soft); }
+.bank-card dd { margin: 0; font-weight: 700; color: var(--plum); text-align: right; word-break: break-all; }
+.bank-card .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.03em; }
+.bank-ref { background: var(--peach-soft); margin: 0 -0.75rem; padding: 0.6rem 0.75rem !important; border-radius: 0.6rem; }

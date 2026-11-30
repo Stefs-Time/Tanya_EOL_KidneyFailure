@@ -22,6 +22,7 @@ const GROUPS = [
   { id: 'seller', page: 'payments', title: 'Seller details', help: 'South African law for online sales (the ECT Act) expects these details to be shown to buyers. They appear on the Terms of sale page.' },
   { id: 'payfast', page: 'payments', title: 'PayFast', help: 'Card, instant EFT, SnapScan and more. See the setup guide on this page.' },
   { id: 'yoco', page: 'payments', title: 'Yoco', help: 'Card payments. See the setup guide on this page.' },
+  { id: 'eft', page: 'payments', title: 'EFT / bank transfer', help: 'Buyers pay into your bank account using their order number as the reference. You approve each order once the money reflects, and the download link is then emailed automatically. No fees, but it needs you to check your account.' },
   { id: 'email', page: 'email', title: 'Email server (SMTP)', help: 'The website sends emails itself through this mail server: download links to buyers, sale alerts and password resets.' },
 ];
 
@@ -94,6 +95,16 @@ const SETTINGS = [
   // Set by the “Connect” button on the Payments page; never typed in.
   { key: 'yoco_webhook_secret', group: 'yoco', type: 'secret', label: 'Webhook secret', max: 300, hidden: true },
 
+  // EFT (manual bank transfer)
+  { key: 'eft_enabled', group: 'eft', type: 'boolean', label: 'Offer EFT / bank transfer at checkout', default: false },
+  { key: 'eft_account_holder', group: 'eft', type: 'text', label: 'Account holder', default: '', max: 100, help: 'The name on the bank account.' },
+  { key: 'eft_bank_name', group: 'eft', type: 'text', label: 'Bank', default: '', max: 60, help: 'e.g. Capitec, FNB, Standard Bank, Absa, Nedbank.' },
+  { key: 'eft_account_number', group: 'eft', type: 'text', label: 'Account number', default: '', max: 20, pattern: /^\d{6,16}$/, patternError: 'Enter the account number as digits only, no spaces.' },
+  { key: 'eft_branch_code', group: 'eft', type: 'text', label: 'Branch code', default: '', max: 10, pattern: /^\d{5,6}$/, patternError: 'Branch codes are 5 or 6 digits, e.g. 470010 for Capitec or 250655 for FNB.' },
+  { key: 'eft_account_type', group: 'eft', type: 'select', label: 'Account type', default: 'cheque', options: [['cheque', 'Cheque / current'], ['savings', 'Savings'], ['transmission', 'Transmission']] },
+  { key: 'eft_days', group: 'eft', type: 'number', label: 'Days a buyer has to pay', default: 5, min: 1, max: 30, help: 'Unpaid EFT orders are cancelled automatically after this many days.' },
+  { key: 'eft_note', group: 'eft', type: 'textarea', label: 'Extra note for buyers (optional)', default: 'Payments between different banks can take 1–2 working days to reflect. Your download link is emailed as soon as the payment is confirmed.', max: 400 },
+
   // Email
   { key: 'smtp_host', group: 'email', type: 'text', label: 'Mail server (SMTP host)', default: '', max: 200, pattern: /^[a-z0-9.-]+$/i, patternError: 'Enter just the server name, e.g. mail.yourdomain.co.za', help: 'From your email host, e.g. mail.yourdomain.co.za' },
   { key: 'smtp_port', group: 'email', type: 'number', label: 'Port', default: 587, min: 1, max: 65535, help: 'Usually 587 (STARTTLS) or 465 (SSL/TLS).' },
@@ -126,6 +137,7 @@ function coerce(def, raw) {
   }
 
   if (def.type === 'select') {
+    if (raw === undefined) return { value: def.default };
     return def.options.some(([v]) => v === raw) ? { value: raw } : { error: 'Choose one of the options.' };
   }
 

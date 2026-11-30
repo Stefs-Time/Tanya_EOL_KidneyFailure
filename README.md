@@ -64,6 +64,8 @@ Alongside Payhip and the other stores, the site can sell the PDF/EPUB itself:
    - **Yoco webhook** (`POST /payments/yoco/webhook`) checks the HMAC-SHA256 signature (`webhook-id.timestamp.body`, 3-minute tolerance), the checkout ID, the amount and the currency. The order page also asks Yoco's API directly if the webhook is late.
 4. On payment the buyer's order page (`/order/<private key>`) shows download buttons, and the same link is emailed. Downloads are counted (default 10) and expire (default 30 days). Both can be reset from **Orders**.
 
+**EFT (manual bank transfer)** is a third option. The buyer gets the bank details and their order number (e.g. `GW-ABCD2345`) as the payment reference, on their order page and by email. The owner gets an alert email, and the Dashboard shows a banner. When the money reflects, the owner presses **Payment received: approve & send download** on the order (logged-in admin, CSRF-protected, confirmation required), which marks it paid and emails the link. Bank details are never shown on public pages. Unpaid EFT orders are cancelled automatically after the configured days (checked hourly); a late payment can still be approved. The setup guide warns never to approve on a "proof of payment" alone.
+
 Implementation notes:
 - **Processing order:** payment notification routes are mounted before the body parsers, so signatures are checked against the exact bytes received. `markPaid` is transactional and idempotent: duplicate notifications are harmless, and amount mismatches flag the order instead of paying it.
 - **Book files:** stored in Postgres (`book_files`), checked by content (PDF/EPUB magic bytes), never publicly addressable.
@@ -93,7 +95,8 @@ With email set up, **"Forgotten your password?"** on the login page sends a one-
 | Statistics on/off, how long they are kept | Back office → Settings → Visitor statistics |
 | Who can log in, password resets | Back office → Users |
 | Stores (Payhip, Amazon, Apple, …), order, notes | Back office → Where to buy |
-| Direct sales on/off, price, download limits, seller details, refund policy | Back office → Payments |
+| Direct sales on/off, price, download limits, seller details, refund policy, EFT bank details | Back office → Payments |
+| Approving EFT payments | Back office → Orders (or the Dashboard banner) |
 | PayFast / Yoco keys (with setup guides) | Back office → Payments |
 | Email server (with setup guide), sale alerts | Back office → Email |
 | The PDF/EPUB buyers receive | Back office → Book files |

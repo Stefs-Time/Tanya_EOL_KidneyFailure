@@ -64,6 +64,72 @@ ${button(adminUrl, 'View the order')}`,
   return { subject, text, html };
 }
 
+function bankDetailsText(s, order) {
+  return [
+    `Account holder: ${s.eft_account_holder}`,
+    `Bank: ${s.eft_bank_name}`,
+    `Account number: ${s.eft_account_number}`,
+    `Branch code: ${s.eft_branch_code}`,
+    `Account type: ${{ cheque: 'Cheque / current', savings: 'Savings', transmission: 'Transmission' }[s.eft_account_type] || s.eft_account_type}`,
+    `Amount: ${formatRand(order.amount_cents)}`,
+    `Reference: ${order.reference}`,
+  ];
+}
+
+function eftInstructionsEmail({ settings, order, orderUrl }) {
+  const first = order.name ? order.name.split(' ')[0] : '';
+  const lines = bankDetailsText(settings, order);
+  const subject = `Payment details for your order ${order.reference}`;
+  const text = `${first ? `Hi ${first},` : 'Hi,'}
+
+Thank you for ordering ${settings.book_title}. To complete your order, please make an EFT payment:
+
+${lines.join('\n')}
+
+Please use ${order.reference} as the payment reference, so we can match your payment.
+
+${settings.eft_note}
+
+Once the payment is confirmed, we'll email your download link. You can check your order at any time:
+${orderUrl}
+
+Please pay within ${settings.eft_days} days, otherwise the order is cancelled automatically.
+
+${settings.author_name}`;
+  const rows = lines.map((l) => { const [k, ...v] = l.split(': '); return `<tr><td style="padding:4px 12px 4px 0;color:#6b5d70">${e(k)}</td><td style="padding:4px 0"><strong>${e(v.join(': '))}</strong></td></tr>`; }).join('');
+  const html = layout(
+    settings,
+    `<p>${first ? `Hi ${e(first)},` : 'Hi,'}</p>
+<p>Thank you for ordering <em>${e(settings.book_title)}</em>. To complete your order, please make an EFT payment:</p>
+<table role="presentation" style="font-family:Arial,sans-serif;font-size:15px;margin:16px 0">${rows}</table>
+<p>Please use <strong>${e(order.reference)}</strong> as the payment reference, so we can match your payment.</p>
+<p style="font-size:14px;color:#6b5d70;font-family:Arial,sans-serif">${e(settings.eft_note)}<br>Please pay within ${e(settings.eft_days)} days, otherwise the order is cancelled automatically.</p>
+<p>Once the payment is confirmed, we’ll email your download link.</p>
+${button(orderUrl, 'View your order')}`,
+  );
+  return { subject, text, html };
+}
+
+function eftOrderAlertEmail({ settings, order, adminUrl }) {
+  const subject = `EFT order waiting for payment: ${order.reference} (${formatRand(order.amount_cents)})`;
+  const text = `A new EFT order was placed for ${settings.book_title}.
+
+Buyer: ${order.name || '(no name)'} <${order.email}>
+Amount: ${formatRand(order.amount_cents)}
+Reference to look for in your bank account: ${order.reference}
+
+When the money reflects in your account (not just a "proof of payment"), approve the order here and the buyer gets their download link automatically:
+${adminUrl}`;
+  const html = layout(
+    settings,
+    `<p><strong>A new EFT order was placed for <em>${e(settings.book_title)}</em>.</strong></p>
+<p>Buyer: ${e(order.name || '(no name)')} &lt;${e(order.email)}&gt;<br>Amount: ${e(formatRand(order.amount_cents))}<br>Reference to look for: <strong>${e(order.reference)}</strong></p>
+<p style="font-size:14px;color:#6b5d70;font-family:Arial,sans-serif">Approve it only once the money has actually reflected in your bank account, not on a “proof of payment” alone.</p>
+${button(adminUrl, 'Open the order')}`,
+  );
+  return { subject, text, html };
+}
+
 function passwordResetEmail({ settings, resetUrl }) {
   const subject = `Reset your back-office password`;
   const text = `Someone asked to reset the password for the ${settings.site_title} back office.
@@ -89,4 +155,4 @@ function testEmail({ settings }) {
   };
 }
 
-module.exports = { purchaseEmail, saleAlertEmail, passwordResetEmail, testEmail };
+module.exports = { purchaseEmail, saleAlertEmail, eftInstructionsEmail, eftOrderAlertEmail, passwordResetEmail, testEmail };

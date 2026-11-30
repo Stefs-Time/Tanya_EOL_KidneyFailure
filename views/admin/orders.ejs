@@ -1,12 +1,13 @@
 <%- include('partials/top', { pageTitle: 'Orders' }) %>
 <% const badge = { paid: 'success', pending: 'warning', failed: 'secondary', cancelled: 'secondary', refunded: 'dark' }; %>
       <h1 class="admin-title">Orders</h1>
-      <p class="text-soft">Direct sales through PayFast and Yoco. (Payhip and other stores keep their own order lists.)</p>
+      <p class="text-soft">Direct sales through PayFast, Yoco and EFT. (Payhip and other stores keep their own order lists.)</p>
       <form class="row g-2 mb-3" method="get" action="/admin/orders">
         <div class="col-sm-5"><label class="visually-hidden" for="oq">Search</label><input class="form-control" id="oq" name="q" value="<%= q %>" placeholder="Search email, name or order number"></div>
         <div class="col-sm-4"><label class="visually-hidden" for="os">Status</label>
           <select class="form-select" id="os" name="status">
             <option value="">All orders</option>
+            <option value="eft"<%= status === 'eft' ? ' selected' : '' %>>Awaiting EFT approval</option>
             <% for (const st of ['paid', 'pending', 'cancelled', 'failed', 'refunded']) { %><option value="<%= st %>"<%= status === st ? ' selected' : '' %>><%= st[0].toUpperCase() + st.slice(1) %></option><% } %>
           </select></div>
         <div class="col-sm-3"><button class="btn btn-outline-grace w-100">Filter</button></div>
@@ -23,7 +24,7 @@
               <tr>
                 <td><a href="/admin/orders/<%= o.id %>"><%= o.reference %></a><% if (o.gateway_mode === 'test') { %> <span class="badge text-bg-light border">test</span><% } %><% if (o.flag) { %> <span class="badge text-bg-danger" title="<%= o.flag %>">check</span><% } %></td>
                 <td><%= o.name || '' %><div class="small text-soft"><%= o.email %></div></td>
-                <td><span class="badge text-bg-<%= badge[o.status] %>"><%= o.status %></span><% if (o.status === 'paid' && o.email_error) { %> <span class="badge text-bg-danger">email failed</span><% } %></td>
+                <td><span class="badge text-bg-<%= badge[o.status] %>"><%= o.status === 'pending' && o.gateway === 'eft' ? 'awaiting EFT' : o.status %></span><% if (o.status === 'paid' && o.email_error) { %> <span class="badge text-bg-danger">email failed</span><% } %></td>
                 <td class="text-end">R<%= (o.amount_cents / 100).toFixed(2) %></td>
                 <td class="small"><%= h.formatDateTime(o.created_at) %></td>
               </tr>

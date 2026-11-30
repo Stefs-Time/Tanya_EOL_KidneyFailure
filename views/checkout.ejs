@@ -1,7 +1,7 @@
 <%- include('partials/head', { title: 'Checkout' }) %>
 <%- include('partials/nav') %>
 <% const err = (k) => errors[k] ? `<div class="invalid-feedback d-block">${h.escapeHtml(errors[k])}</div>` : ''; const cls = (k) => errors[k] ? ' is-invalid' : '';
-   const names = { payfast: ['PayFast', 'Card, instant EFT, SnapScan and more'], yoco: ['Yoco', 'Debit or credit card'] }; %>
+   const names = { payfast: ['PayFast', 'Card, instant EFT, SnapScan and more'], yoco: ['Yoco', 'Debit or credit card'], eft: ['EFT / bank transfer', 'Pay from your banking app. Your download unlocks once the payment is confirmed, usually within 1–2 working days.'] }; %>
   <main id="main">
     <header class="page-header">
       <div class="container">
@@ -53,8 +53,9 @@
                 <label class="form-check-label" for="agree">I accept the <a href="/terms" target="_blank" rel="noopener">terms of sale</a>, including the refund policy for digital downloads.</label>
                 <%- err('agree') %>
               </div>
-              <button class="btn btn-grace btn-lg w-100">Continue to secure payment · <%= priceLabel %></button>
-              <p class="small text-soft mt-3 mb-0">You’ll pay on <%= gateways.map((g) => names[g][0]).join(' or ') %>’s secure page. This website never sees your card details.</p>
+              <button class="btn btn-grace btn-lg w-100">Continue · <%= priceLabel %></button>
+              <% const online = gateways.filter((g) => g !== 'eft'); %>
+              <p class="small text-soft mt-3 mb-0"><% if (online.length) { %>Card payments happen on <%= online.map((g) => names[g][0]).join(' or ') %>’s secure page; this website never sees your card details. <% } %><% if (gateways.includes('eft')) { %>For EFT, you’ll get the bank details on the next page and by email.<% } %></p>
             </form>
           </div>
           <div class="col-lg-5">

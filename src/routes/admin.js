@@ -202,8 +202,9 @@ module.exports = function adminRoutes(ctx) {
       repos.posts.countPublished(),
       orders.salesSummary(days),
     ]);
+    const awaitingEft = await orders.countAwaitingEft();
     const storeNames = Object.fromEntries(CATALOG.map((c) => [c.key, c.name]));
-    res.render('admin/dashboard', { stats, guide, published, storeNames, sales, salesLabel: formatRand(sales.cents), directLive: (await direct.status()).live, section: 'dashboard' });
+    res.render('admin/dashboard', { stats, guide, published, storeNames, sales, salesLabel: formatRand(sales.cents), directLive: (await direct.status()).live, awaitingEft, section: 'dashboard' });
   });
 
   // ---------- Posts ----------
@@ -543,9 +544,10 @@ module.exports = function adminRoutes(ctx) {
 
   // ---------- Orders ----------
   router.get('/orders', async (req, res) => {
-    const status = ['pending', 'paid', 'failed', 'cancelled', 'refunded'].includes(req.query.status) ? req.query.status : '';
+    const status = ['pending', 'paid', 'failed', 'cancelled', 'refunded', 'eft'].includes(req.query.status) ? req.query.status : '';
     const q = String(req.query.q ?? '').trim().slice(0, 100);
-    res.render('admin/orders', { list: await orders.list({ status, q, limit: 200 }), status, q, section: 'orders' });
+    const list = status === 'eft' ? await orders.list({ status: 'pending', gateway: 'eft', q, limit: 200 }) : await orders.list({ status, q, limit: 200 });
+    res.render('admin/orders', { list, status, q, section: 'orders' });
   });
 
   const loadOrder = async (req) => {
@@ -590,6 +592,45 @@ module.exports = function adminRoutes(ctx) {
     if (order.status !== 'paid') throw httpError(400, 'Only paid orders can be marked as refunded.');
     await orders.setStatus(order.id, 'refunded', `by ${req.admin.email}`);
     flash(req, 'Marked as refunded. The download link no longer works. Remember to refund the money in PayFast or Yoco.');
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/approve-eft', async (req, res) => {
+    const order = await loadOrder(req);
+    if (order.gateway !== 'eft') throw httpError(400, 'This order wasn’t paid by EFT.');
+    if (order.status === 'paid') throw httpError(400, 'Already approved.');
+    if (order.status === 'refunded') throw httpError(400, 'This order was refunded.');
+    if (req.body.confirm !== 'yes') throw httpError(400, 'Please confirm the payment has reflected in your bank account.');
+    await orders.event(order.id, 'eft_approved', `by ${req.admin.email}`);
+    const { changed } = await orders.markPaid(order.id, {
+      amountCents: order.amount_cents,
+      source: `EFT approved by ${req.admin.email}`,
+      fallbackOrigin: `${req.protocol}://${req.get('host')}`,
+    });
+    const fresh = await orders.findById(order.id);
+    flash(
+      req,
+      changed && !fresh.email_error ? `Approved. ${order.email} has been emailed their download link.` : changed ? `Approved, but the email failed: ${fresh.email_error.replace(/\.$/, '')}. Use “Email the link” once email works.` : 'No change.',
+      changed && !fresh.email_error ? 'success' : 'error',
+    );
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/resend-eft', async (req, res) => {
+    const order = await loadOrder(req);
+    if (order.gateway !== 'eft' || order.status !== 'pending') throw httpError(400, 'Only unpaid EFT orders have payment details to send.');
+    await orders.sendEftEmails(order.id, { fallbackOrigin: `${req.protocol}://${req.get('host')}`, buyerOnly: true });
+    const last = (await orders.events(order.id)).at(-1);
+    const ok = last?.kind === 'eft_instructions_sent';
+    flash(req, ok ? `Payment details emailed to ${order.email}.` : `Email failed: ${last?.detail ?? 'unknown error'}`, ok ? 'success' : 'error');
+    res.redirect(`/admin/orders/${order.id}`);
+  });
+
+  router.post('/orders/:id/cancel', async (req, res) => {
+    const order = await loadOrder(req);
+    if (order.status !== 'pending') throw httpError(400, 'Only unpaid orders can be cancelled.');
+    await orders.setStatus(order.id, 'cancelled', `by ${req.admin.email}`);
+    flash(req, 'Order cancelled.');
     res.redirect(`/admin/orders/${order.id}`);
   });
 

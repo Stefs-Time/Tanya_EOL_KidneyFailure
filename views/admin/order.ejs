@@ -8,10 +8,10 @@
         <div class="col-lg-6">
           <section class="admin-card h-100">
             <dl class="row mb-0 small">
-              <dt class="col-5">Status</dt><dd class="col-7"><strong><%= order.status %></strong><%= order.gateway_mode === 'test' ? ' (test payment)' : '' %></dd>
+              <dt class="col-5">Status</dt><dd class="col-7"><strong><%= order.status === 'pending' && order.gateway === 'eft' ? 'awaiting EFT payment' : order.status %></strong><%= order.gateway_mode === 'test' ? ' (test payment)' : '' %></dd>
               <dt class="col-5">Buyer</dt><dd class="col-7"><%= order.name || '(no name)' %><br><a href="mailto:<%= order.email %>"><%= order.email %></a></dd>
               <dt class="col-5">Amount</dt><dd class="col-7">R<%= (order.amount_cents / 100).toFixed(2) %></dd>
-              <dt class="col-5">Paid with</dt><dd class="col-7"><%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %><%= order.gateway_payment_id ? ' · ' + order.gateway_payment_id : '' %></dd>
+              <dt class="col-5">Payment</dt><dd class="col-7"><%= { payfast: 'PayFast', yoco: 'Yoco', eft: 'EFT (bank transfer)' }[order.gateway] %><%= order.gateway_payment_id ? ' · ' + order.gateway_payment_id : '' %></dd>
               <dt class="col-5">Created</dt><dd class="col-7"><%= h.formatDateTime(order.created_at) %></dd>
               <% if (order.paid_at) { %><dt class="col-5">Paid</dt><dd class="col-7"><%= h.formatDateTime(order.paid_at) %></dd><% } %>
               <% if (order.status === 'paid') { %>
@@ -33,6 +33,20 @@
               <form method="post" action="/admin/orders/<%= order.id %>/refunded" data-confirm="Mark as refunded? The buyer’s link stops working. Refund the money in PayFast/Yoco yourself."><%- csrf %><button class="btn btn-sm btn-outline-danger">Mark refunded</button></form>
             </div>
             <% if (orderUrl) { %><p class="small mb-1">Buyer’s private link (share only with the buyer):</p><p class="small"><code class="text-break"><%= orderUrl %></code></p><% } %>
+            <% } else if (order.gateway === 'eft' && (order.status === 'pending' || order.status === 'cancelled')) { %>
+            <div class="alert alert-info small">
+              <strong>Check your bank account</strong> for a payment of <strong>R<%= (order.amount_cents / 100).toFixed(2) %></strong> with reference <strong><%= order.reference %></strong>.
+              Approve only once the money has actually reflected. Don’t rely on an emailed or WhatsApped “proof of payment”, which is easy to fake.
+            </div>
+            <form method="post" action="/admin/orders/<%= order.id %>/approve-eft" class="mb-2" data-confirm="Has R<%= (order.amount_cents / 100).toFixed(2) %> with reference <%= order.reference %> reflected in your bank account? The buyer will be emailed their download link.">
+              <%- csrf %><input type="hidden" name="confirm" value="yes"><button class="btn btn-success">Payment received: approve &amp; send download</button>
+            </form>
+            <% if (order.status === 'pending') { %>
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" action="/admin/orders/<%= order.id %>/resend-eft"><%- csrf %><button class="btn btn-sm btn-outline-grace">Resend payment details</button></form>
+              <form method="post" action="/admin/orders/<%= order.id %>/cancel" data-confirm="Cancel this unpaid order?"><%- csrf %><button class="btn btn-sm btn-outline-secondary">Cancel order (not paid)</button></form>
+            </div>
+            <% } else { %><p class="small text-soft mb-0">This order was cancelled. If the money arrived late, you can still approve it.</p><% } %>
             <% } else if (order.status === 'pending' || order.status === 'cancelled' || order.status === 'failed') { %>
             <p class="small">Not paid. If the buyer says they paid, find the payment in your <%= order.gateway === 'payfast' ? 'PayFast' : 'Yoco' %> account first.</p>
             <form method="post" action="/admin/orders/<%= order.id %>/mark-paid" data-confirm="Only do this if you have found this payment in your PayFast or Yoco account. Mark as paid and email the download link?">

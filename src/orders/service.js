@@ -2,7 +2,7 @@
 
 const crypto = require('node:crypto');
 const { newToken, hashToken } = require('../lib/secrets');
-const { purchaseEmail, saleAlertEmail } = require('../mail/templates');
+const { purchaseEmail, saleAlertEmail, eftInstructionsEmail, eftOrderAlertEmail } = require('../mail/templates');
 
 const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newReference() {
@@ -152,6 +152,45 @@ function createOrderService({ pool, settings, mailer, secretBox }) {
     },
 
     /** New access key (old link stops working). Returns the new key. */
+    /** After an EFT order is placed: bank details to the buyer, heads-up to the owner. */
+    async sendEftEmails(orderId, { fallbackOrigin, buyerOnly = false } = {}) {
+      const order = await service.findById(orderId);
+      const key = await service.accessKeyOf(orderId);
+      const s = await settings.getAll();
+      const origin = await originFor(fallbackOrigin);
+      try {
+        await mailer.send({ to: order.email, ...eftInstructionsEmail({ settings: s, order, orderUrl: `${origin}/order/${key}` }) });
+        await event(pool, orderId, 'eft_instructions_sent', order.email);
+      } catch (err) {
+        await event(pool, orderId, 'email_failed', `EFT instructions: ${err.message}`);
+        console.error(`EFT instructions email for ${order.reference} failed: ${err.message}`);
+      }
+      if (s.sales_notify_email && !buyerOnly) {
+        try {
+          await mailer.send({ to: s.sales_notify_email, ...eftOrderAlertEmail({ settings: s, order, adminUrl: `${origin}/admin/orders/${order.id}` }) });
+        } catch (err) {
+          console.error(`EFT alert for ${order.reference} failed: ${err.message}`);
+        }
+      }
+    },
+
+    /** Cancels EFT orders not paid within the allowed days. Returns how many. */
+    async cancelOverdueEft() {
+      const s = await settings.getAll();
+      const { rows } = await pool.query(
+        `UPDATE orders SET status = 'cancelled'
+         WHERE gateway = 'eft' AND status = 'pending' AND created_at < now() - make_interval(days => $1)
+         RETURNING id`,
+        [s.eft_days],
+      );
+      for (const r of rows) await event(pool, r.id, 'status_cancelled', `EFT not received within ${s.eft_days} days`);
+      return rows.length;
+    },
+
+    async countAwaitingEft() {
+      return (await pool.query(`SELECT count(*)::int AS n FROM orders WHERE gateway = 'eft' AND status = 'pending'`)).rows[0].n;
+    },
+
     async regenerateAccess(orderId) {
       const { token, hash } = newToken(24);
       await pool.query('UPDATE orders SET access_hash = $2, access_key_enc = $3 WHERE id = $1', [orderId, hash, secretBox.encrypt(token)]);
@@ -194,12 +233,16 @@ function createOrderService({ pool, settings, mailer, secretBox }) {
       return { denied: 'limit' };
     },
 
-    async list({ status, q, limit = 50, offset = 0 }) {
+    async list({ status, gateway, q, limit = 50, offset = 0 }) {
       const where = [];
       const params = [];
       if (status) {
         params.push(status);
         where.push(`status = $${params.length}`);
+      }
+      if (gateway) {
+        params.push(gateway);
+        where.push(`gateway = $${params.length}`);
       }
       if (q) {
         params.push(`%${q.toLowerCase()}%`);
@@ -238,12 +281,17 @@ async function directSalesBlockers({ settings, bookFiles, mailer }) {
   const blockers = [];
   const payfastReady = s.payfast_enabled && s.payfast_merchant_id && s.payfast_merchant_key;
   const yocoReady = s.yoco_enabled && s.yoco_secret_key && s.yoco_webhook_secret;
-  if (!payfastReady && !yocoReady) blockers.push('Set up and switch on PayFast or Yoco (Back office → Payments).');
+  if (!payfastReady && !yocoReady && !eftReady(s)) blockers.push('Set up and switch on at least one payment method: PayFast, Yoco or EFT (Back office → Payments).');
+  if (s.eft_enabled && !eftReady(s)) blockers.push('Fill in all the bank details for EFT (Back office → Payments → EFT).');
   if (s.yoco_enabled && s.yoco_secret_key && !s.yoco_webhook_secret) blockers.push('Connect Yoco’s payment notifications (Back office → Payments → Yoco → Connect).');
   if (!(await bookFiles.kinds()).includes('pdf')) blockers.push('Upload the book PDF (Back office → Book files).');
   if (!(await mailer.isConfigured())) blockers.push('Set up the email server so buyers receive their download link (Back office → Email).');
   if (!s.seller_address) blockers.push('Add the seller address required for online sales (Back office → Payments → Seller details).');
   return blockers;
+}
+
+function eftReady(s) {
+  return Boolean(s.eft_enabled && s.eft_account_holder && s.eft_bank_name && s.eft_account_number && s.eft_branch_code);
 }
 
 /** Which payment options to offer buyers right now. */
@@ -252,7 +300,8 @@ async function activeGateways(settings) {
   const out = [];
   if (s.payfast_enabled && s.payfast_merchant_id && s.payfast_merchant_key) out.push('payfast');
   if (s.yoco_enabled && s.yoco_secret_key && s.yoco_webhook_secret) out.push('yoco');
+  if (eftReady(s)) out.push('eft');
   return out;
 }
 
-module.exports = { createOrderService, directSalesBlockers, activeGateways };
+module.exports = { createOrderService, directSalesBlockers, activeGateways, eftReady };
