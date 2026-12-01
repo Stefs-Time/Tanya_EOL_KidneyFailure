@@ -407,7 +407,7 @@ test('email: Gmail settings are locked; only the App Password and names can chan
   await admin.request('/admin/login', { method: 'POST', form: { _csrf: loginCsrf, email: ADMIN.email, password: 'a brand new long password' } });
   const csrf = await admin.csrf('/admin/email');
   const page = await admin.request('/admin/email');
-  assert.match(page.text, /tixiedruez@gmail\.com/);
+  assert.match(page.text, /trixiedruez@gmail\.com/);
   assert.match(page.text, /myaccount\.google\.com\/apppasswords/);
   assert.ok(!page.text.includes('abcdefghijklmnop'), 'App Password never shown');
   // Attempt to change the locked values via a crafted form, plus a bad App Password.
@@ -419,12 +419,12 @@ test('email: Gmail settings are locked; only the App Password and names can chan
   t.app.ctx.settings.invalidate?.();
   const s = await t.app.ctx.settings.getAll();
   assert.equal(s.smtp_host, 'smtp.gmail.com', 'database value ignored for locked settings');
-  assert.equal(s.smtp_user, 'tixiedruez@gmail.com');
-  assert.equal(s.mail_from_email, 'tixiedruez@gmail.com');
+  assert.equal(s.smtp_user, 'trixiedruez@gmail.com');
+  assert.equal(s.mail_from_email, 'trixiedruez@gmail.com');
   assert.equal(s.mail_from_name, 'Tanya D');
   assert.equal(await t.app.ctx.settings.getSecret('smtp_password'), 'wxyzwxyzwxyzwxyz', 'spaces removed');
   assert.deepEqual(
     (({ host, port, secure, auth }) => ({ host, port, secure, user: auth.user }))(transportOptions(s, 'x')),
-    { host: 'smtp.gmail.com', port: 465, secure: true, user: 'tixiedruez@gmail.com' },
+    { host: 'smtp.gmail.com', port: 465, secure: true, user: 'trixiedruez@gmail.com' },
   );
 });

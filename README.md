@@ -76,7 +76,7 @@ Implementation notes:
 
 ## Email (Gmail, no third-party service)
 
-The app sends download links, EFT payment details, sale alerts, password-reset links and test emails from the Google account **tixiedruez@gmail.com** through Gmail's SMTP server (Nodemailer).
+The app sends download links, EFT payment details, sale alerts, password-reset links and test emails from the Google account **trixiedruez@gmail.com** through Gmail's SMTP server (Nodemailer).
 
 - **Locked settings:** the server (`smtp.gmail.com`), port (`465`, SSL/TLS from the start), login account and From address are **fixed in code** (`src/settings/schema.js`, `GMAIL_ACCOUNT`, settings marked `locked`). They can't be changed in the back office, and any value in the database is ignored. To change the account, edit `GMAIL_ACCOUNT` and redeploy.
 - **What the owner sets:** only the **Google App Password** (stored encrypted, never shown), the sender name, and where sale alerts go (default: the same account). **Back office → Email** has a step-by-step guide: turn on 2-Step Verification, create the password at `myaccount.google.com/apppasswords`, paste it in, then press **Send a test email**.

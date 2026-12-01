@@ -10,7 +10,7 @@
  */
 
 /** The Google account the website sends email from (fixed). */
-const GMAIL_ACCOUNT = 'tixiedruez@gmail.com';
+const GMAIL_ACCOUNT = 'trixiedruez@gmail.com';
 
 const GROUPS = [
   // page: which back-office screen shows the group (general = Settings).
