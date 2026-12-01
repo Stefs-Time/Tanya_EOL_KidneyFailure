@@ -428,3 +428,39 @@ test('email: Gmail settings are locked; only the App Password and names can chan
     { host: 'smtp.gmail.com', port: 465, secure: true, user: 'trixiedruez@gmail.com' },
   );
 });
+
+test('read online: paid buyers get the reader; nothing else does', async () => {
+  const { key, id } = eftOrder; // approved (paid) EFT order from earlier tests
+  const page = await get(`/order/${key}`);
+  assert.match(await page.text(), /Read online/);
+  const reader = await get(`/order/${key}/read`);
+  assert.equal(reader.status, 200);
+  assert.equal(reader.headers.get('cache-control'), 'no-store');
+  assert.match(reader.headers.get('content-security-policy'), /script-src 'self'/, 'strict CSP kept on the reader');
+  const html = await reader.text();
+  assert.match(html, /src="\/js\/reader\.mjs"/);
+  assert.match(html, /data-mark="Licensed to Zoë Reader · GW-/);
+
+  const before = (await t.app.ctx.orders.findById(id)).downloads_used;
+  const pdf = await get(`/order/${key}/read/book.pdf`);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(pdf.headers.get('content-disposition'), 'inline');
+  assert.equal((await t.app.ctx.orders.findById(id)).downloads_used, before, 'reading online does not use downloads');
+
+  const lib = await get('/vendor/pdfjs/pdf.min.mjs');
+  assert.equal(lib.status, 200);
+  assert.match(lib.headers.get('content-type'), /^text\/javascript/);
+  assert.equal((await get('/vendor/pdfjs/pdf.worker.min.mjs')).status, 200);
+
+  // Unpaid order: sent back to the order page; no PDF.
+  const res = await checkout('eft');
+  const unpaidKey = /\/order\/([A-Za-z0-9_-]+)$/.exec(res.headers.get('location'))[1];
+  assert.equal((await get(`/order/${unpaidKey}/read`)).status, 303);
+  assert.equal((await get(`/order/${unpaidKey}/read/book.pdf`)).status, 403);
+  assert.equal((await get('/order/not-a-real-key-aaaaaaaaaaaaaaaa/read/book.pdf')).status, 404);
+
+  // Refunded: reading stops too.
+  await t.app.ctx.orders.setStatus(id, 'refunded', 'test');
+  assert.equal((await get(`/order/${key}/read/book.pdf`)).status, 403);
+});

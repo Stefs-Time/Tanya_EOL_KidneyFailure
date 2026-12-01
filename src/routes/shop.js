@@ -186,6 +186,42 @@ module.exports = function shopRoutes(ctx) {
     });
   });
 
+  // ---------- Read online (paid orders) ----------
+  // Reading online doesn't use up downloads and doesn't expire, but stops on refund.
+  const canRead = (order) => order && order.status === 'paid';
+
+  router.get('/order/:key/read', noStore, async (req, res, next) => {
+    const order = await orders.findByAccessKey(req.params.key);
+    if (!order) return next();
+    if (!canRead(order) || !(await repos.bookFiles.kinds()).includes('pdf')) return res.redirect(303, `/order/${req.params.key}`);
+    const mark = `Licensed to ${order.name || 'reader'} · ${order.reference}`;
+    return res.render('reader', { order, key: req.params.key, mark });
+  });
+
+  const readLimiter = rateLimit({
+    windowMs: 60 * 60_000,
+    limit: 60, // per order per hour: plenty for reading, limits a widely shared link
+    keyGenerator: (req) => `read:${req.params.key}`,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+  });
+
+  router.get('/order/:key/read/book.pdf', noStore, readLimiter, async (req, res, next) => {
+    const order = await orders.findByAccessKey(req.params.key);
+    if (!order) return next();
+    if (!canRead(order)) return res.status(403).type('text/plain').send('Not available for this order.');
+    const file = await repos.bookFiles.get('pdf');
+    if (!file) return next();
+    await orders.event(order.id, 'read_online');
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Length': file.byte_size,
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'private, no-store',
+    });
+    return res.end(file.data);
+  });
+
   router.get('/order/:key/file/:kind', noStore, async (req, res, next) => {
     if (!KINDS[req.params.kind]) return next();
     const file = await repos.bookFiles.get(req.params.kind);

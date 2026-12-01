@@ -23,10 +23,10 @@ function purchaseEmail({ settings, order, orderUrl }) {
 
 Thank you for buying ${settings.book_title}. Your purchase supports ${settings.author_name} directly.
 
-Download your book (PDF and EPUB) here:
+Read it online or download it (PDF and EPUB) here:
 ${orderUrl}
 
-The link works until ${expires} and allows ${order.download_limit} downloads. Please keep it private.
+Downloads work until ${expires} (${order.download_limit} allowed). Reading online from the same link doesn't use them up. Please keep it private.
 
 Order: ${order.reference}
 Amount: ${formatRand(order.amount_cents)}
@@ -38,8 +38,8 @@ ${settings.author_name}`;
     settings,
     `<p>${first ? `Hi ${e(first)},` : 'Hi,'}</p>
 <p>Thank you for buying <em>${e(settings.book_title)}</em>. Your purchase supports ${e(settings.author_name)} directly.</p>
-${button(orderUrl, 'Download your book')}
-<p style="font-size:14px;color:#6b5d70;font-family:Arial,sans-serif">The link works until ${e(expires)} and allows ${e(order.download_limit)} downloads. Please keep it private.<br>
+${button(orderUrl, 'Read or download your book')}
+<p style="font-size:14px;color:#6b5d70;font-family:Arial,sans-serif">Downloads work until ${e(expires)} (${e(order.download_limit)} allowed). Reading online from the same link doesn’t use them up. Please keep it private.<br>
 Order ${e(order.reference)} · ${e(formatRand(order.amount_cents))}</p>
 <p>If anything doesn’t work, just reply to this email.</p>`,
   );

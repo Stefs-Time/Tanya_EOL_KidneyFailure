@@ -74,6 +74,23 @@ Implementation notes:
 - **Security policy:** the checkout pages' CSP `form-action` additionally allows `*.payfast.co.za` and `*.yoco.com`; all other pages stay `'self'`.
 - **What was checked against the real providers:** the PayFast payment form and signature were submitted to PayFast's sandbox and accepted, including special characters. Note that PayFast's shared sandbox merchant (10000100) has **no** passphrase, despite the docs listing one. ITN and Yoco flows are covered by automated tests with simulated provider responses. Do one real test purchase in sandbox/test mode after deploying (it's in the Launch guide).
 
+## Reading online (buyers)
+
+Every paid direct-sale order gets **Read online** on its order page (`/order/<key>/read`): a page-turning reader for the book PDF, built on **PDF.js** (`pdfjs-dist`, Apache-2.0), served from this site at `/vendor/pdfjs/` (no CDN). It has:
+
+- single pages on phones and two-page spreads on wide screens (cover alone, like a printed book)
+- arrows, keyboard, swipe and tap-to-turn
+- a contents menu built from the PDF's bookmarks, and a page slider
+- resume where you left off (stored in the browser)
+- paper, sepia and night page colours, and full screen
+- a faint "Licensed to <name> · <order>" mark drawn into each page
+
+Rules:
+- Reading doesn't use up downloads and doesn't expire, but stops if the order is refunded.
+- The PDF behind it (`/order/<key>/read/book.pdf`) is `no-store`, only for paid orders, and limited to 60 loads per order per hour.
+- Anything a browser can display can be saved by a determined person; the licence mark is a deterrent, not DRM.
+- The reader draws pages as images, so screen-reader users should use the downloadable EPUB/PDF instead.
+
 ## Email (Gmail, no third-party service)
 
 The app sends download links, EFT payment details, sale alerts, password-reset links and test emails from the Google account **trixiedruez@gmail.com** through Gmail's SMTP server (Nodemailer).

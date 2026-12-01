@@ -738,3 +738,10 @@ a { text-underline-offset: 0.2em; }
 .bank-card dd { margin: 0; font-weight: 700; color: var(--plum); text-align: right; word-break: break-all; }
 .bank-card .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.03em; }
 .bank-ref { background: var(--peach-soft); margin: 0 -0.75rem; padding: 0.6rem 0.75rem !important; border-radius: 0.6rem; }
+.read-online { display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.5rem; margin-bottom: 0.85rem; border-radius: var(--radius); background: linear-gradient(135deg, var(--plum), #3a2a42); color: #fff; text-decoration: none; box-shadow: var(--shadow-book); }
+.read-online:hover { color: #fff; transform: translateY(-1px); }
+.read-online strong { display: block; font-family: var(--font-display); font-weight: 500; font-size: 1.35rem; }
+.read-online .store-note { color: rgba(255,255,255,0.8); }
+.read-online .store-go { color: var(--peach); margin-left: auto; }
+.read-online-icon { flex: none; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; background: rgba(255,255,255,0.12); display: grid; place-items: center; color: var(--peach); }
+.read-online-icon svg { width: 1.4rem; height: 1.4rem; }

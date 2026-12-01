@@ -107,6 +107,17 @@ function createApp({ config, pool }) {
       index: false,
     }),
   );
+  // PDF.js (the open-source PDF engine) for the in-browser book reader.
+  app.use(
+    '/vendor/pdfjs',
+    express.static(path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'build'), {
+      maxAge: isProd ? '30d' : 0,
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('.mjs')) res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+      },
+    }),
+  );
   app.use(express.static(path.join(ROOT, 'public'), { maxAge: isProd ? '1h' : 0, index: false }));
 
   // Sessions are only created when someone logs in (saveUninitialized: false),
