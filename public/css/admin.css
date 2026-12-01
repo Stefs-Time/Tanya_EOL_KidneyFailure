@@ -122,3 +122,5 @@ body.admin { background: #f6f2ee; font-size: 1rem; }
 .guide-body li { margin-bottom: 0.35rem; }
 .money-input { max-width: 14rem; }
 .eft-banner { background: #eef8f1; border-color: #b9dfc4; }
+.locked-value { background: #f4f0ec; border: 1px dashed #d6cbd8; border-radius: 0.5rem; padding: 0.45rem 0.75rem; color: var(--ink-soft); }
+.locked-value code { color: var(--plum); }

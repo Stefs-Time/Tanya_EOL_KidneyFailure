@@ -1,15 +1,36 @@
 <details class="guide mb-3" open>
-  <summary>Guide: setting up email (about 10 minutes)</summary>
+  <summary>Guide: create a Google App Password (about 5 minutes)</summary>
   <div class="guide-body">
-    <p>The website sends emails itself (download links, sale alerts, password resets) by logging in to a mailbox on your email host, like an email app on your phone does.</p>
+    <p>Gmail doesn’t let websites log in with your normal password. Instead, Google gives you a separate 16-character <strong>App Password</strong> just for this website. You can cancel it at any time without changing your Gmail password.</p>
+
+    <h3>Step 1: turn on 2-Step Verification (if it isn’t on yet)</h3>
     <ol>
-      <li><strong>Create a mailbox for the website</strong> with your email or web host, for example <code>orders@yourdomain.co.za</code>. Using your own domain makes emails far less likely to land in spam.</li>
-      <li><strong>Find the “outgoing mail (SMTP)” details.</strong> Your host lists them on its “email client setup”, “connect devices” or “mail settings” page: the <em>server name</em>, <em>port</em>, and <em>security</em> (SSL/TLS or STARTTLS).</li>
-      <li><strong>Fill in the boxes below.</strong> The username is usually the full email address, and the password is the mailbox password. Use the same address for “Send emails from”.</li>
-      <li><strong>Save, then press “Send a test email”.</strong> If it fails, the message explains why.</li>
+      <li>Sign in to <strong><%= settings.smtp_user %></strong> and open <a href="https://myaccount.google.com/signinoptions/two-step-verification" target="_blank" rel="noopener">myaccount.google.com/signinoptions/two-step-verification</a>.<br>
+        <span class="small">(Or: Google Account → <em>Security &amp; sign-in</em> → under “How you sign in to Google”, choose <em>Turn on 2-Step Verification</em>.)</span></li>
+      <li>Follow the steps on screen, for example using your phone number or the Google app.</li>
     </ol>
-    <p class="small mb-2"><strong>Typical settings:</strong> port <code>587</code> with STARTTLS, or port <code>465</code> with SSL/TLS. Gmail and Google Workspace use <code>smtp.gmail.com</code>, port 587, STARTTLS, and need an <em>App Password</em> (Google account → Security), not your normal password.</p>
-    <p class="small mb-2"><strong>Avoiding spam folders:</strong> ask your email host to confirm the domain has SPF and DKIM records set up. Most hosts do this automatically.</p>
-    <p class="small mb-0"><strong>Hosting note:</strong> Railway, where this website runs, only allows sending email this way on its <strong>Pro plan</strong>. On other Railway plans the test will fail with a connection error.</p>
+
+    <h3>Step 2: create the App Password</h3>
+    <ol>
+      <li>Open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> (sign in again if asked).</li>
+      <li>Type a name you’ll recognise, e.g. <code>Website</code>, and press <strong>Create</strong>.</li>
+      <li>Google shows a 16-character password <strong>once</strong>. Copy it.</li>
+    </ol>
+
+    <h3>Step 3: paste it here</h3>
+    <ol>
+      <li>Paste it into <strong>Google App Password</strong> below (spaces don’t matter) and press <strong>Save email settings</strong>.</li>
+      <li>Press <strong>Send a test email</strong> at the bottom of this page, then check the inbox.</li>
+    </ol>
+
+    <div class="alert alert-warning small mb-2"><strong>Good to know</strong>
+      <ul class="mb-0 mt-1">
+        <li><strong>Changing your Google password cancels all App Passwords.</strong> If emails stop working after a password change, create a new App Password and paste it here.</li>
+        <li>If <em>App passwords</em> doesn’t appear, Google lists three reasons: 2-Step Verification uses <em>only</em> security keys, the account has <em>Advanced Protection</em>, or it’s a work/school account.</li>
+        <li>Never share the App Password. It can send email as you.</li>
+      </ul>
+    </div>
+    <p class="small mb-1"><strong>Limits:</strong> Google allows a personal Gmail account to send to about 500 recipients a day. That’s plenty for book sales, but bulk mailing isn’t possible this way.</p>
+    <p class="small mb-0"><strong>Hosting note:</strong> Railway, where this website runs, only allows sending email this way on its <strong>Pro plan</strong>. On other plans the test email fails with a connection error.</p>
   </div>
 </details>

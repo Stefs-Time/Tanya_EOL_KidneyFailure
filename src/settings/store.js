@@ -24,7 +24,7 @@ function createSettingsStore(pool, secretBox) {
     const values = Object.fromEntries(SETTINGS.map((s) => [s.key, s.type === 'secret' ? false : s.default]));
     const nextSecrets = new Map();
     for (const row of rows) {
-      if (!BY_KEY.has(row.key)) continue;
+      if (!BY_KEY.has(row.key) || BY_KEY.get(row.key).locked) continue; // locked: code value wins
       if (SECRET_KEYS.has(row.key)) {
         const plain = secretBox.decrypt(row.value);
         // Undecryptable (SESSION_SECRET changed) counts as not set.
@@ -62,6 +62,7 @@ function createSettingsStore(pool, secretBox) {
         await client.query('BEGIN');
         for (const [key, value] of Object.entries(values)) {
           if (!BY_KEY.has(key)) throw new Error(`Unknown setting ${key}`);
+          if (BY_KEY.get(key).locked) continue;
           if (SECRET_KEYS.has(key) && value === null) {
             await client.query('DELETE FROM settings WHERE key = $1', [key]);
             continue;

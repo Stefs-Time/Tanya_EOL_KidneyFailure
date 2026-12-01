@@ -44,7 +44,7 @@ before(async () => {
     if (m) return { ok: true, status: 200, text: async () => JSON.stringify(yocoCheckouts.get(m[1])) };
     throw new Error(`Unexpected outgoing request in test: ${u}`);
   };
-  await t.app.ctx.settings.saveMany({ site_url: 'https://shop.test', smtp_host: 'mail.example.com', mail_from_email: 'orders@example.com', sales_notify_email: 'owner@example.com' }, null);
+  await t.app.ctx.settings.saveMany({ site_url: 'https://shop.test', smtp_password: 'abcdefghijklmnop', sales_notify_email: 'owner@example.com' }, null);
 
   admin = client(t.base);
   const csrf = await admin.csrf();
@@ -397,4 +397,34 @@ test('email test button and password reset by email', async () => {
   assert.match(done.text, /Password changed/);
   assert.equal((await anon.request(`/admin/reset/${token}`)).status, 410, 'link works once');
   assert.ok(await t.app.ctx.repos.users.verifyLogin(ADMIN.email, 'a brand new long password'));
+});
+
+test('email: Gmail settings are locked; only the App Password and names can change', async () => {
+  const { transportOptions } = require('../src/mail/mailer');
+  // The previous test changed the password, which signs every session out.
+  admin = client(t.base);
+  const loginCsrf = await admin.csrf();
+  await admin.request('/admin/login', { method: 'POST', form: { _csrf: loginCsrf, email: ADMIN.email, password: 'a brand new long password' } });
+  const csrf = await admin.csrf('/admin/email');
+  const page = await admin.request('/admin/email');
+  assert.match(page.text, /tixiedruez@gmail\.com/);
+  assert.match(page.text, /myaccount\.google\.com\/apppasswords/);
+  assert.ok(!page.text.includes('abcdefghijklmnop'), 'App Password never shown');
+  // Attempt to change the locked values via a crafted form, plus a bad App Password.
+  const bad = await admin.request('/admin/email', { method: 'POST', form: { _csrf: csrf, smtp_host: 'evil.example', smtp_user: 'x@evil.example', mail_from_email: 'x@evil.example', smtp_port: '25', smtp_password: 'short', mail_from_name: 'Tanya', sales_notify_email: '' } });
+  assert.equal(bad.status, 422);
+  assert.match(bad.text, /16 characters/);
+  await adminPost('/admin/email', { _csrf: csrf, smtp_host: 'evil.example', smtp_user: 'x@evil.example', mail_from_email: 'x@evil.example', smtp_port: '25', smtp_password: 'wxyz wxyz wxyz wxyz', mail_from_name: 'Tanya D', sales_notify_email: '' });
+  await t.pool.query(`INSERT INTO settings (key, value) VALUES ('smtp_host', '"evil.example"') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+  t.app.ctx.settings.invalidate?.();
+  const s = await t.app.ctx.settings.getAll();
+  assert.equal(s.smtp_host, 'smtp.gmail.com', 'database value ignored for locked settings');
+  assert.equal(s.smtp_user, 'tixiedruez@gmail.com');
+  assert.equal(s.mail_from_email, 'tixiedruez@gmail.com');
+  assert.equal(s.mail_from_name, 'Tanya D');
+  assert.equal(await t.app.ctx.settings.getSecret('smtp_password'), 'wxyzwxyzwxyzwxyz', 'spaces removed');
+  assert.deepEqual(
+    (({ host, port, secure, auth }) => ({ host, port, secure, user: auth.user }))(transportOptions(s, 'x')),
+    { host: 'smtp.gmail.com', port: 465, secure: true, user: 'tixiedruez@gmail.com' },
+  );
 });

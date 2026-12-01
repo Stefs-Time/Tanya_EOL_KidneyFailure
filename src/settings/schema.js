@@ -9,6 +9,9 @@
  * Types: text, textarea, url, email, number, boolean.
  */
 
+/** The Google account the website sends email from (fixed). */
+const GMAIL_ACCOUNT = 'tixiedruez@gmail.com';
+
 const GROUPS = [
   // page: which back-office screen shows the group (general = Settings).
   { id: 'site', page: 'general', title: 'Website', help: 'How the site introduces itself, in browser tabs, search results and link previews.' },
@@ -23,7 +26,7 @@ const GROUPS = [
   { id: 'payfast', page: 'payments', title: 'PayFast', help: 'Card, instant EFT, SnapScan and more. See the setup guide on this page.' },
   { id: 'yoco', page: 'payments', title: 'Yoco', help: 'Card payments. See the setup guide on this page.' },
   { id: 'eft', page: 'payments', title: 'EFT / bank transfer', help: 'Buyers pay into your bank account using their order number as the reference. You approve each order once the money reflects, and the download link is then emailed automatically. No fees, but it needs you to check your account.' },
-  { id: 'email', page: 'email', title: 'Email server (SMTP)', help: 'The website sends emails itself through this mail server: download links to buyers, sale alerts and password resets.' },
+  { id: 'email', page: 'email', title: 'Gmail account', help: 'The website sends its emails (download links, EFT payment details, sale alerts and password resets) from this Google account. The server settings are fixed; only the App Password needs entering.' },
 ];
 
 const SETTINGS = [
@@ -106,14 +109,17 @@ const SETTINGS = [
   { key: 'eft_note', group: 'eft', type: 'textarea', label: 'Extra note for buyers (optional)', default: 'Payments between different banks can take 1–2 working days to reflect. Your download link is emailed as soon as the payment is confirmed.', max: 400 },
 
   // Email
-  { key: 'smtp_host', group: 'email', type: 'text', label: 'Mail server (SMTP host)', default: '', max: 200, pattern: /^[a-z0-9.-]+$/i, patternError: 'Enter just the server name, e.g. mail.yourdomain.co.za', help: 'From your email host, e.g. mail.yourdomain.co.za' },
-  { key: 'smtp_port', group: 'email', type: 'number', label: 'Port', default: 587, min: 1, max: 65535, help: 'Usually 587 (STARTTLS) or 465 (SSL/TLS).' },
-  { key: 'smtp_security', group: 'email', type: 'select', label: 'Security', default: 'starttls', options: [['starttls', 'STARTTLS (usually port 587)'], ['tls', 'SSL/TLS (usually port 465)'], ['none', 'None (not recommended)']] },
-  { key: 'smtp_user', group: 'email', type: 'text', label: 'Username', default: '', max: 200, help: 'Usually the full email address.' },
-  { key: 'smtp_password', group: 'email', type: 'secret', label: 'Password', max: 300 },
-  { key: 'mail_from_name', group: 'email', type: 'text', label: 'Send emails as (name)', default: 'Tanya Druez', max: 80 },
-  { key: 'mail_from_email', group: 'email', type: 'email', label: 'Send emails from (address)', default: '', max: 200, help: 'Must be an address your mail server is allowed to send from.' },
-  { key: 'sales_notify_email', group: 'email', type: 'email', label: 'Send sale alerts to', default: '', max: 200, help: 'Gets an email for every direct sale. Leave blank for none.' },
+  // Email is sent from Tanya's Google account through Gmail's SMTP server.
+  // These are locked (fixed in code, not editable in the back office);
+  // only the App Password, sender name and alert address can be changed.
+  { key: 'smtp_host', group: 'email', type: 'text', label: 'Mail server', default: 'smtp.gmail.com', locked: true },
+  { key: 'smtp_port', group: 'email', type: 'number', label: 'Port', default: 465, locked: true },
+  { key: 'smtp_security', group: 'email', type: 'select', label: 'Security', default: 'tls', options: [['tls', 'SSL/TLS']], locked: true },
+  { key: 'smtp_user', group: 'email', type: 'email', label: 'Google account', default: GMAIL_ACCOUNT, locked: true },
+  { key: 'mail_from_email', group: 'email', type: 'email', label: 'Emails are sent from', default: GMAIL_ACCOUNT, locked: true, help: 'Gmail only sends from the account that logs in.' },
+  { key: 'smtp_password', group: 'email', type: 'secret', label: 'Google App Password', max: 40, normalize: (v) => v.replace(/\s+/g, ''), pattern: /^[A-Za-z0-9]{16}$/, patternError: 'An App Password is 16 characters. Copy it exactly as Google shows it (spaces are fine).', help: 'Not your normal Gmail password. Create one with the guide above.' },
+  { key: 'mail_from_name', group: 'email', type: 'text', label: 'Sender name buyers see', default: 'Tanya Druez', max: 80 },
+  { key: 'sales_notify_email', group: 'email', type: 'email', label: 'Send sale alerts to', default: GMAIL_ACCOUNT, max: 200, help: 'Gets an email for every direct sale and new EFT order. Leave blank for none.' },
 ];
 
 const BY_KEY = new Map(SETTINGS.map((s) => [s.key, s]));
@@ -125,12 +131,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Booleans come from checkboxes: absent means false.
  */
 function coerce(def, raw) {
+  if (def.locked) return { keep: true }; // fixed in code; form input is ignored
   if (def.type === 'boolean') return { value: raw === 'on' || raw === 'true' || raw === true };
 
   if (def.type === 'secret') {
     // Blank means "keep the saved value"; secrets are never shown back.
-    const str = typeof raw === 'string' ? raw.trim() : '';
+    let str = typeof raw === 'string' ? raw.trim() : '';
     if (str === '') return { keep: true };
+    if (def.normalize) str = def.normalize(str);
     if (str.length > def.max) return { error: `Keep this under ${def.max} characters.` };
     if (def.pattern && !def.pattern.test(str)) return { error: def.patternError };
     return { value: str };
@@ -195,4 +203,4 @@ function formatRand(cents) {
   return `R${Number.isInteger(r) ? r : r.toFixed(2)}`;
 }
 
-module.exports = { GROUPS, SETTINGS, BY_KEY, SECRET_KEYS, coerce, formatRand };
+module.exports = { GMAIL_ACCOUNT, GROUPS, SETTINGS, BY_KEY, SECRET_KEYS, coerce, formatRand };

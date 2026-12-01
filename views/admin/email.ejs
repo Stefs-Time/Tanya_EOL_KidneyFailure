@@ -1,7 +1,7 @@
 <%- include('partials/top', { pageTitle: 'Email' }) %>
 <% const guides = { email: include('guides/smtp') }; %>
       <h1 class="admin-title">Email</h1>
-      <p class="text-soft measure-wide">How the website sends email: download links to buyers, sale alerts to you, and password-reset links. Everything goes through your own mail server; no outside email service is used.</p>
+      <p class="text-soft measure-wide">The website sends its emails from <strong><%= settings.smtp_user %></strong> through Gmail: download links and EFT payment details to buyers, sale alerts to you, and password-reset links. No other email service is used.</p>
       <% if (Object.keys(errors).length) { %><div class="alert alert-danger" role="alert">Some fields need fixing (highlighted below). Nothing has been saved yet.</div><% } %>
       <form method="post" action="/admin/email" data-unsaved-warning novalidate>
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -10,7 +10,7 @@
       </form>
       <section class="admin-card" aria-labelledby="test-title">
         <h2 class="admin-card-title" id="test-title">Send a test email</h2>
-        <% if (!mailReady) { %><p class="small text-soft">Save the mail server and “Send emails from” address first.</p><% } %>
+        <% if (!mailReady) { %><p class="small text-soft">Save the Google App Password first.</p><% } %>
         <form method="post" action="/admin/email/test" class="row g-2 align-items-end">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="col-sm-8"><label class="form-label" for="test-to">Send to</label><input class="form-control" id="test-to" name="to" type="email" value="<%= admin.email %>"></div>

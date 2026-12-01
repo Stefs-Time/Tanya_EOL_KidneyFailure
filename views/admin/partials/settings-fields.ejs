@@ -6,7 +6,10 @@
   <% for (const d of defs.filter((x) => x.group === g.id)) {
        const v = values[d.key]; const bad = errors[d.key]; const id = 's-' + d.key; %>
   <div class="mb-3">
-    <% if (d.type === 'boolean') { %>
+    <% if (d.locked) { %>
+    <span class="form-label d-block"><%= d.label %></span>
+    <div class="locked-value"><span aria-hidden="true">🔒</span> <code><%= d.type === 'select' ? d.options.find(([o]) => o === v)?.[1] : v %></code></div>
+    <% } else if (d.type === 'boolean') { %>
     <div class="form-check form-switch">
       <input class="form-check-input<%= bad ? ' is-invalid' : '' %>" type="checkbox" role="switch" id="<%= id %>" name="<%= d.key %>"<%= (v === true || v === 'on') ? ' checked' : '' %>>
       <label class="form-check-label" for="<%= id %>"><%= d.label %></label>

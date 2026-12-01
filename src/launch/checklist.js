@@ -61,7 +61,7 @@ const SECTIONS = [
     title: '5. Selling directly (PayFast / Yoco)',
     intro: 'Optional, but it keeps the most money for Tanya. Buyers pay on this website and download straight away. Each step is explained on the page it mentions.',
     items: [
-      { key: 'email_tested', kind: 'manual', who: 'Owner', title: 'Email server set up and tested', how: 'Back office → Email: enter the details from your email host and press “Send a test email”. This ticks itself when the test succeeds.' },
+      { key: 'email_tested', kind: 'manual', who: 'Owner', title: 'Email server set up and tested', how: 'Back office → Email: follow the guide to create a Google App Password for the Gmail account, paste it in, and press “Send a test email”. This ticks itself when the test succeeds.' },
       { key: 'book_files', kind: 'auto', who: 'Owner', title: 'Book PDF uploaded', how: 'Back office → Book files: upload the PDF (and EPUB) buyers will receive.' },
       { key: 'gateway_ready', kind: 'auto', who: 'Owner', title: 'A payment method set up (PayFast, Yoco or EFT)', how: 'Back office → Payments: follow the PayFast, Yoco or EFT guide, enter the details and switch it on. For Yoco, press Connect.' },
       { key: 'test_sale', kind: 'manual', who: 'Owner', title: 'Test purchase completed in test mode', how: 'With PayFast in sandbox mode or a Yoco sk_test_ key, buy the book on the website, check the download page and email, then check the order in Orders.' },

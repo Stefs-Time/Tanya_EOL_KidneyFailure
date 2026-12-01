@@ -74,13 +74,18 @@ Implementation notes:
 - **Security policy:** the checkout pages' CSP `form-action` additionally allows `*.payfast.co.za` and `*.yoco.com`; all other pages stay `'self'`.
 - **What was checked against the real providers:** the PayFast payment form and signature were submitted to PayFast's sandbox and accepted, including special characters. Note that PayFast's shared sandbox merchant (10000100) has **no** passphrase, despite the docs listing one. ITN and Yoco flows are covered by automated tests with simulated provider responses. Do one real test purchase in sandbox/test mode after deploying (it's in the Launch guide).
 
-## Email (SMTP, no third-party service)
+## Email (Gmail, no third-party service)
 
-The app sends download links, sale alerts, password-reset links and test emails through the SMTP server configured in **Back office → Email** (Nodemailer, STARTTLS or TLS). The **Send a test email** button shows a readable error if anything is wrong.
+The app sends download links, EFT payment details, sale alerts, password-reset links and test emails from the Google account **tixiedruez@gmail.com** through Gmail's SMTP server (Nodemailer).
 
-> **Railway blocks outbound SMTP on the Free, Trial and Hobby plans; it is only available on Pro and above** (Railway docs, "Outbound networking"). Upgrade to Pro and redeploy before relying on email. Otherwise buyers won't receive their link by email, although the order page still shows the downloads.
+- **Locked settings:** the server (`smtp.gmail.com`), port (`465`, SSL/TLS from the start), login account and From address are **fixed in code** (`src/settings/schema.js`, `GMAIL_ACCOUNT`, settings marked `locked`). They can't be changed in the back office, and any value in the database is ignored. To change the account, edit `GMAIL_ACCOUNT` and redeploy.
+- **What the owner sets:** only the **Google App Password** (stored encrypted, never shown), the sender name, and where sale alerts go (default: the same account). **Back office → Email** has a step-by-step guide: turn on 2-Step Verification, create the password at `myaccount.google.com/apppasswords`, paste it in, then press **Send a test email**.
+- **Changing the Google account password cancels all App Passwords** (Google's documentation). Emails then fail with a clear message until a new one is created and pasted in.
+- **Sending limits:** a personal Gmail account can send to about 500 recipients a day (Google's documentation). That's ample for book sales.
 
-With email set up, **"Forgotten your password?"** on the login page sends a one-hour, single-use reset link.
+> **Railway blocks outbound SMTP on the Free, Trial and Hobby plans; it is only available on Pro and above** (Railway docs, "Outbound networking"). That includes Gmail. Upgrade to Pro and redeploy before relying on email. Otherwise buyers won't receive emails, although their order page still shows the downloads and EFT details.
+
+With email working, **"Forgotten your password?"** on the login page sends a one-hour, single-use reset link.
 
 ## What can be changed where
 
@@ -98,7 +103,7 @@ With email set up, **"Forgotten your password?"** on the login page sends a one-
 | Direct sales on/off, price, download limits, seller details, refund policy, EFT bank details | Back office → Payments |
 | Approving EFT payments | Back office → Orders (or the Dashboard banner) |
 | PayFast / Yoco keys (with setup guides) | Back office → Payments |
-| Email server (with setup guide), sale alerts | Back office → Email |
+| Gmail App Password (with setup guide), sender name, sale alerts | Back office → Email |
 | The PDF/EPUB buyers receive | Back office → Book files |
 | Orders: resend link, reset downloads, refund | Back office → Orders |
 | Long-form page text ("Meet Tanya", "Her journey" timeline, book blurb, kidney-failure guide) | Code: `views/index.ejs`, `views/kidney-failure.ejs` (developer) |

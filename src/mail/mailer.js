@@ -11,19 +11,9 @@ function createMailer({ settings }) {
   async function config() {
     const s = await settings.getAll();
     const password = await settings.getSecret('smtp_password');
-    if (!s.smtp_host || !s.mail_from_email) return null;
+    if (!s.smtp_host || !s.mail_from_email || !password) return null;
     return {
-      transport: {
-        host: s.smtp_host,
-        port: Number(s.smtp_port),
-        secure: s.smtp_security === 'tls', // TLS from the start (port 465)
-        requireTLS: s.smtp_security === 'starttls', // insist on the STARTTLS upgrade
-        ignoreTLS: s.smtp_security === 'none',
-        auth: s.smtp_user ? { user: s.smtp_user, pass: password ?? '' } : undefined,
-        connectionTimeout: 15_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 30_000,
-      },
+      transport: transportOptions(s, password),
       from: { name: s.mail_from_name, address: s.mail_from_email },
       replyTo: s.contact_email || undefined,
     };
@@ -50,15 +40,29 @@ function createMailer({ settings }) {
   };
 }
 
+/** Nodemailer SMTP options for the (locked) Gmail settings. */
+function transportOptions(s, password) {
+  return {
+    host: s.smtp_host,
+    port: Number(s.smtp_port),
+    secure: s.smtp_security === 'tls', // TLS from the start (port 465)
+    requireTLS: s.smtp_security === 'starttls', // insist on the STARTTLS upgrade
+    auth: { user: s.smtp_user, pass: password ?? '' },
+    connectionTimeout: 15_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 30_000,
+  };
+}
+
 function friendlySmtpError(err) {
   const code = err.code || '';
-  if (code === 'EAUTH') return 'The mail server rejected the username or password.';
+  if (code === 'EAUTH') return 'Google rejected the login. Check the App Password was copied correctly and that 2-Step Verification is still on. Changing the Google account password cancels App Passwords, so you may need to create a new one.';
   if (code === 'ETIMEDOUT' || code === 'ESOCKET' || code === 'ECONNECTION' || code === 'ECONNREFUSED') {
-    return `Couldn’t connect to the mail server (${code}). Check the host, port and security setting. On Railway, SMTP only works on the Pro plan.`;
+    return `Couldn’t connect to Gmail’s mail server (${code}). On Railway this almost always means the project isn’t on the Pro plan: Railway blocks email sending (SMTP) on Free, Trial and Hobby plans.`;
   }
   if (code === 'EENVELOPE') return `The mail server refused the sender or recipient address: ${err.message}`;
   if (code === 'EDNS') return 'The mail server name couldn’t be found. Check the SMTP host.';
   return `Sending failed: ${err.message}`;
 }
 
-module.exports = { createMailer };
+module.exports = { createMailer, transportOptions };
